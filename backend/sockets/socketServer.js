@@ -15,7 +15,7 @@ const retraitsEnAttente = new Map(); // départs différés pendant le verrou du
 const debutsManche = new Map(); // salonId -> { minuterie, debut } : délai des mises avant la manche
 
 function avecDebutManche(salonId, salon) {
-    return { ...salon, debut_manche: debutsManche.get(salonId)?.debut ?? null };
+	return { ...salon, debut_manche: debutsManche.get(salonId)?.debut ?? null };
 }
 
 /** Entrées : room du salon et salon (objet); sortie : aucune. Chaque connexion de la room reçoit la vue de son rôle. */
@@ -121,6 +121,12 @@ async function retirerJoueur(salonId, compteId, tentativeReglement = 0) {
 			}
 		}
 
+		if (salon.players.length === 0) {
+			salon.status = "waiting";
+			salon.dealer_hand = [];
+			salon.currentTurnSeat = -1;
+		}
+
 		const salonMisAJour = await Salon.findOneAndUpdate(
 			{ _id: salonId, status: statutPrecedent, updated_at: salon.updated_at },
 			{
@@ -160,37 +166,37 @@ function annulerDepart(salonId, compteId) {
 
 /** Entrées : salon et délai (ms); lance la minuterie qui démarre la manche. */
 function planifierDebut(salonId, delai) {
-        const minuterie = setTimeout(() => {
-                debutsManche.delete(salonId);
-                demarrerManche(salonId).catch((err) => console.error(err));
-        }, delai);
-        debutsManche.set(salonId, { minuterie, debut: Date.now() + delai });
+	const minuterie = setTimeout(() => {
+		debutsManche.delete(salonId);
+		demarrerManche(salonId).catch((err) => console.error(err));
+	}, delai);
+	debutsManche.set(salonId, { minuterie, debut: Date.now() + delai });
 }
 
 /** Entrée : salon; fin du délai des mises : la manche commence s'il reste au moins une mise, et la table est prévenue. */
 async function demarrerManche(salonId) {
-        const salon =
-                (await Salon.findOneAndUpdate(
-                        { _id: salonId, status: "waiting", "players.bet": { $gt: 0 } },
-                        {
-							$set: {
-								status: "playing",
-								dealer_hand: [],
-								currentTurnSeat: -1,
-								"players.$[].hands": [],
-								"players.$[].resultats": [],
-								"players.$[].activeHand": 0,
-								"players.$[].status": "waiting",
-								"players.$[].pendingAction": null,
-								"players.$[].isTurn": false,
-								updated_at: new Date(),
-							},
-						},
-                        { new: true },
-                ))
-                // Plus aucune mise (joueurs partis) : rien ne démarre, mais la table doit voir le compte à rebours disparaître
-                ?? (await Salon.findById(salonId));
-        if (salon) await diffuserTable(salonId, salon.toObject());
+	const salon =
+		(await Salon.findOneAndUpdate(
+			{ _id: salonId, status: "waiting", "players.bet": { $gt: 0 } },
+			{
+				$set: {
+					status: "playing",
+					dealer_hand: [],
+					currentTurnSeat: -1,
+					"players.$[].hands": [],
+					"players.$[].resultats": [],
+					"players.$[].activeHand": 0,
+					"players.$[].status": "waiting",
+					"players.$[].pendingAction": null,
+					"players.$[].isTurn": false,
+					updated_at: new Date(),
+				},
+			},
+			{ new: true },
+		))
+		// Plus aucune mise (joueurs partis) : rien ne démarre, mais la table doit voir le compte à rebours disparaître
+		?? (await Salon.findById(salonId));
+	if (salon) await diffuserTable(salonId, salon.toObject());
 }
 
 /** Entrée : id du salon supprimé; prévient la table ("salon:closed") et vide sa room. */
@@ -213,7 +219,7 @@ function notifierSalonFerme(salonId) {
  * Entrées : serveur HTTP et options (delaiRetourMs : temps laissé à un joueur déconnecté pour revenir);
  * sortie : l'instance Socket.IO.
  */
-function initialiserSocketServer(httpServer, { delaiRetourMs = 30_000, delaiMisesMs = 10_000 } = {}) {	
+function initialiserSocketServer(httpServer, { delaiRetourMs = 30_000, delaiMisesMs = 10_000 } = {}) {
 	io = new Server(httpServer, {
 		cors: { origin: "http://localhost:5173", methods: ["GET", "POST"] },
 		maxHttpBufferSize: 2e6, // images JPEG de la caméra
@@ -284,7 +290,7 @@ function initialiserSocketServer(httpServer, { delaiRetourMs = 30_000, delaiMise
 				socket.data.role = role;
 				// Un joueur déconnecté qui revient à temps garde sa place
 				if (socket.data.user) annulerDepart(room, socket.data.user.id);
-				repondre({ salon: vuePourRole(avecDebutManche(room, salon.toObject()), role), role });	
+				repondre({ salon: vuePourRole(avecDebutManche(room, salon.toObject()), role), role });
 				await diffuserTable(room, salon.toObject());
 			} catch (err) {
 				console.error(err);
@@ -293,113 +299,113 @@ function initialiserSocketServer(httpServer, { delaiRetourMs = 30_000, delaiMise
 		});
 
 		socket.on("game:miser", async ({ mise } = {}, ack) => {
-				const repondre = typeof ack === "function" ? ack : () => {};
-				const { salonId, role, user } = socket.data;
-				if (!salonId || role !== "joueur")
-						return repondre({ error: "Seul un joueur du salon peut miser." });
-				if (typeof mise !== "number" || !Number.isFinite(mise) || mise <= 0)
-						return repondre({ error: "Mise invalide." });
-				const montant = Math.round(mise * 100) / 100; // au cent près
-				if (montant <= 0)
-						return repondre({ error: "La mise doit être d’au moins un cent." });
-				let miseReservee = false;
-				let compteDebite = false;
-				let transaction = null;
+			const repondre = typeof ack === "function" ? ack : () => { };
+			const { salonId, role, user } = socket.data;
+			if (!salonId || role !== "joueur")
+				return repondre({ error: "Seul un joueur du salon peut miser." });
+			if (typeof mise !== "number" || !Number.isFinite(mise) || mise <= 0)
+				return repondre({ error: "Mise invalide." });
+			const montant = Math.round(mise * 100) / 100; // au cent près
+			if (montant <= 0)
+				return repondre({ error: "La mise doit être d’au moins un cent." });
+			let miseReservee = false;
+			let compteDebite = false;
+			let transaction = null;
 
+			try {
+				// Une nouvelle mise après la manche terminée réinitialise la table avant de la réserver.
+				await Salon.updateOne(
+					{ _id: salonId, status: "finished" },
+					{
+						$set: {
+							status: "waiting",
+							dealer_hand: [],
+							currentTurnSeat: -1,
+							"players.$[].hands": [],
+							"players.$[].resultats": [],
+							"players.$[].activeHand": 0,
+							"players.$[].bet": 0,
+							"players.$[].status": "waiting",
+							"players.$[].pendingAction": null,
+							"players.$[].isTurn": false,
+							updated_at: new Date(),
+						},
+					},
+				);
+
+				// Réserver la mise seulement pendant la période d'attente et une fois par joueur.
+				const reserve = await Salon.updateOne(
+					{
+						_id: salonId,
+						status: "waiting",
+						players: { $elemMatch: { id_compte: user.id, bet: 0 } },
+					},
+					{ $set: { "players.$.bet": montant, updated_at: new Date() } },
+				);
+				if (reserve.modifiedCount === 0)
+					return repondre({ error: "Mise impossible (manche en cours ou déjà misé)." });
+				miseReservee = true;
+
+				// 2. Débiter le compte seulement si le solde suffit (une seule opération Mongo : pas de double débit)
+				const compte = await Compte.findOneAndUpdate(
+					{ _id: user.id, montant: { $gte: montant } },
+					{ $inc: { montant: -montant } },
+					{ new: true },
+				);
+				if (!compte) {
+					await libererMiseReservee();
+					return repondre({ error: "Solde insuffisant." });
+				}
+				compteDebite = true;
+				transaction = await Transaction.create({
+					id_compte: user.id,
+					desc: "Mise blackjack en salon",
+					montant: -montant,
+				});
+				// Première mise de la manche : has puis set sans await entre les deux, donc une seule minuterie même si deux joueurs misent en même temps
+				if (!debutsManche.has(salonId)) planifierDebut(salonId, delaiMisesMs);
+
+				const salon = await Salon.findById(salonId);
+				if (salon) {
+					try {
+						await notifierSalonMisAJour(salon);
+					} catch (erreurDiffusion) {
+						console.error("Échec de diffusion de la mise blackjack :", erreurDiffusion);
+					}
+				}
+				repondre({ ok: true, solde: compte.montant });
+			} catch (err) {
+				if (transaction) {
+					try {
+						await Transaction.findByIdAndDelete(transaction._id);
+					} catch (erreurTransaction) {
+						console.error("Échec de l’annulation de la transaction de mise :", erreurTransaction);
+					}
+				}
+				if (compteDebite) {
+					try {
+						await Compte.findByIdAndUpdate(user.id, { $inc: { montant } });
+					} catch (erreurCompte) {
+						console.error("Échec du remboursement de la mise blackjack :", erreurCompte);
+					}
+				}
+				if (miseReservee) await libererMiseReservee();
+				console.error(err);
+				console.error("Erreur du serveur : game:miser.");
+				repondre({ error: "Impossible de miser pour le moment." });
+			}
+
+			/** Annule la réservation si le débit ou l'enregistrement de la mise échoue. */
+			async function libererMiseReservee() {
 				try {
-						// Une nouvelle mise après la manche terminée réinitialise la table avant de la réserver.
-						await Salon.updateOne(
-								{ _id: salonId, status: "finished" },
-								{
-										$set: {
-												status: "waiting",
-												dealer_hand: [],
-												currentTurnSeat: -1,
-												"players.$[].hands": [],
-												"players.$[].resultats": [],
-												"players.$[].activeHand": 0,
-												"players.$[].bet": 0,
-												"players.$[].status": "waiting",
-												"players.$[].pendingAction": null,
-												"players.$[].isTurn": false,
-												updated_at: new Date(),
-										},
-								},
-						);
-
-						// Réserver la mise seulement pendant la période d'attente et une fois par joueur.
-						const reserve = await Salon.updateOne(
-								{
-										_id: salonId,
-										status: "waiting",
-										players: { $elemMatch: { id_compte: user.id, bet: 0 } },
-								},
-								{ $set: { "players.$.bet": montant, updated_at: new Date() } },
-						);
-						if (reserve.modifiedCount === 0)
-								return repondre({ error: "Mise impossible (manche en cours ou déjà misé)." });
-						miseReservee = true;
-
-						// 2. Débiter le compte seulement si le solde suffit (une seule opération Mongo : pas de double débit)
-						const compte = await Compte.findOneAndUpdate(
-								{ _id: user.id, montant: { $gte: montant } },
-								{ $inc: { montant: -montant } },
-								{ new: true },
-						);
-						if (!compte) {
-								await libererMiseReservee();
-								return repondre({ error: "Solde insuffisant." });
-						}
-						compteDebite = true;
-						transaction = await Transaction.create({
-								id_compte: user.id,
-								desc: "Mise blackjack en salon",
-								montant: -montant,
-						});
-						// Première mise de la manche : has puis set sans await entre les deux, donc une seule minuterie même si deux joueurs misent en même temps
-						if (!debutsManche.has(salonId)) planifierDebut(salonId, delaiMisesMs);
-						
-						const salon = await Salon.findById(salonId);
-						if (salon) {
-								try {
-										await notifierSalonMisAJour(salon);
-								} catch (erreurDiffusion) {
-										console.error("Échec de diffusion de la mise blackjack :", erreurDiffusion);
-								}
-						}
-						repondre({ ok: true, solde: compte.montant });
-				} catch (err) {
-						if (transaction) {
-								try {
-										await Transaction.findByIdAndDelete(transaction._id);
-								} catch (erreurTransaction) {
-										console.error("Échec de l’annulation de la transaction de mise :", erreurTransaction);
-								}
-						}
-						if (compteDebite) {
-								try {
-										await Compte.findByIdAndUpdate(user.id, { $inc: { montant } });
-								} catch (erreurCompte) {
-										console.error("Échec du remboursement de la mise blackjack :", erreurCompte);
-								}
-						}
-						if (miseReservee) await libererMiseReservee();
-						console.error(err);
-						console.error("Erreur du serveur : game:miser.");
-						repondre({ error: "Impossible de miser pour le moment." });
+					await Salon.updateOne(
+						{ _id: salonId, status: "waiting", "players.id_compte": user.id },
+						{ $set: { "players.$.bet": 0, updated_at: new Date() } },
+					);
+				} catch (erreurReservation) {
+					console.error("Échec de la libération de la mise blackjack :", erreurReservation);
 				}
-
-				/** Annule la réservation si le débit ou l'enregistrement de la mise échoue. */
-				async function libererMiseReservee() {
-						try {
-								await Salon.updateOne(
-										{ _id: salonId, status: "waiting", "players.id_compte": user.id },
-										{ $set: { "players.$.bet": 0, updated_at: new Date() } },
-								);
-						} catch (erreurReservation) {
-								console.error("Échec de la libération de la mise blackjack :", erreurReservation);
-						}
-				}
+			}
 		});
 
 		// Le joueur quitte volontairement (le front l'a averti que sa main est perdue) : sa place est retirée tout de suite

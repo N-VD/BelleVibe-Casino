@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 // Schéma du joueur présent à une table de jeu
 const playerInSalonSchema = new mongoose.Schema({
   id_compte: { type: mongoose.Schema.Types.ObjectId, ref: 'Compte', required: true },
+  nom: { type: String, default: null },
   seat_index: { type: Number, required: true },
   hands: { type: Array, default: [] },
   resultats: { type: Array, default: [] },
@@ -24,7 +25,7 @@ const salonSchema = new mongoose.Schema({
   updated_at: { type: Date, default: Date.now }
 });
 
-salonSchema.pre('init', function(data) {
+salonSchema.pre('init', function (data) {
   for (const player of data.players ?? []) {
     if (!player || typeof player !== 'object') continue;
     if ((!Array.isArray(player.hands) || player.hands.length === 0)
