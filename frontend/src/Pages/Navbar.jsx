@@ -73,9 +73,6 @@ export default function Navbar({ isLoggedIn, setIsLoggedIn, soldeGlobal }) {
         navigate("/login", { replace: true });
     }
 
-    function formatArgent(montant) {
-        return `${Number(montant).toFixed(2)} $`;
-    }
 
     return (
         <div>
