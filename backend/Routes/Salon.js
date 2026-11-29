@@ -77,9 +77,11 @@ router.post('/addPlayer', authentifier, async (req, res) => {
     }
 
     // S'assurer que le salon existe belle et bien
-    if (!salonId ||!mongoose.isValidObjectId(salonId)|| !Number.isInteger(seat_index) || seat_index < 0) {
+    if (!salonId || !mongoose.isValidObjectId(salonId) || !Number.isInteger(seat_index) || seat_index < 0) {
         return res.status(400).json({ message: 'salonId et seat_index sont obligatoires.' });
+
     }
+
 
     try {
         const salon = await Salon.findById(salonId);
@@ -100,10 +102,9 @@ router.post('/addPlayer', authentifier, async (req, res) => {
         }
 
         // Un joueur ne peut pas rejoindre un partie au milieur d'une manche
-        if (salon.status !== 'waiting') {
+        if (!['waiting', 'finished'].includes(salon.status)) {
             return res.status(409).json({ message: 'Ce salon n’accepte pas de joueurs pour le moment.' });
         }
-
         // Un joueur ne peut pas rejoinde un siege déja occupé
         if (salon.players.some((player) => player.seat_index === seat_index)) {
             return res.status(409).json({ message: 'Cette place est déjà occupée.' });
@@ -119,8 +120,25 @@ router.post('/addPlayer', authentifier, async (req, res) => {
             isTurn: false
         });
         salon.players.sort((a, b) => a.seat_index - b.seat_index);
+        if (salon.status === 'finished') {
+            salon.status = 'waiting';
+            salon.dealer_hand = [];
+            salon.currentTurnSeat = -1;
+            salon.players = salon.players.map((player) => ({
+                ...player.toObject?.() ?? player,
+                hands: [],
+                bet: 0,
+                status: 'waiting',
+                isTurn: false,
+            }));
+        }
+       
         salon.updated_at = new Date();
+       
+      
+
         await salon.save();
+        await notifierSalonMisAJour(salon);
 
         return res.status(201).json({ message: 'Joueur ajouté au salon.', salon });
     } catch (error) {

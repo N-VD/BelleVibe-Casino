@@ -5,6 +5,7 @@ import { notifierSoldeMisAJour } from "../services/solde.js";
 import "./Blackjack.css";
 import Chat from "./Chat.jsx";
 import { API_URL, lireUtilisateur, totalMain } from "./reglesBlackjack/outils.js";
+import { rejoindrePartie } from "../services/rejoindre.js"
 
 const FPS_ENVOI = 10;
 const QUALITE_JPEG = 0.7;
@@ -238,12 +239,13 @@ function BlackjackCamera() {
 	const [maintenant, setMaintenant] = useState(Date.now);
 
 	const mancheFinie = salon?.status === "finished";
+	const aToken = Boolean(localStorage.getItem("token"));
 
 	useEffect(() => {
 		socket.connect(); // reconnecte le même socket si le composant est remonté (StrictMode)
 		return () => socket.disconnect();
 	}, [socket]);
-	
+
 
 	// Rejoindre la room Socket.IO du salon (et la rejoindre de nouveau après une reconnexion)
 	useEffect(() => {
@@ -302,13 +304,13 @@ function BlackjackCamera() {
 	}, [role, salonId, mancheFinie]); // recharge le solde après la fin d'une manche
 
 	useEffect(() => {
-                if (salon?.status !== "waiting" || !salon?.debut_manche) return undefined;
-                const minuterie = window.setInterval(() => setMaintenant(Date.now()), 250);
-                return () => window.clearInterval(minuterie);
-        }, [salon?.status, salon?.debut_manche]);
-        const secondesAvantManche = salon?.status === "waiting" && salon?.debut_manche
-                ? Math.max(0, Math.ceil((new Date(salon.debut_manche) - maintenant) / 1000))
-                : null;
+		if (salon?.status !== "waiting" || !salon?.debut_manche) return undefined;
+		const minuterie = window.setInterval(() => setMaintenant(Date.now()), 250);
+		return () => window.clearInterval(minuterie);
+	}, [salon?.status, salon?.debut_manche]);
+	const secondesAvantManche = salon?.status === "waiting" && salon?.debut_manche
+		? Math.max(0, Math.ceil((new Date(salon.debut_manche) - maintenant) / 1000))
+		: null;
 
 	const moi = salon?.players?.find((player) => String(player.id_compte) === String(lireUtilisateur()?.id));
 	const maMain = moi?.hands?.[0];
@@ -324,12 +326,12 @@ function BlackjackCamera() {
 
 	/** Entrée : nom de l'événement; sortie : Promise de la réponse du serveur (erreur si pas de réponse en 5 s). */
 	function demander(evenement, ...donnees) {
-			return new Promise((resoudre) => {
-					socket.timeout(5000).emit(evenement, ...donnees, (erreur, reponse) => {
-							resoudre(erreur ? { error: "Le serveur ne répond pas." } : reponse);
-					});
+		return new Promise((resoudre) => {
+			socket.timeout(5000).emit(evenement, ...donnees, (erreur, reponse) => {
+				resoudre(erreur ? { error: "Le serveur ne répond pas." } : reponse);
 			});
-	}	
+		});
+	}
 
 	/** Entrée : aucune; sortie : Promise résolue après le départ (un joueur perd sa place et sa main). */
 	async function quitterTable() {
@@ -429,6 +431,7 @@ function BlackjackCamera() {
 								<div className="level is-mobile">
 									<div className="level-left" />
 									<div className="level-right">
+
 										{role === "spectateur" && <span className="tag is-info mr-2"><span className="icon"><i className="fas fa-eye" /></span><span>Spectateur</span></span>}
 										<span className="tag is-dark">Salon {salonId}</span>
 									</div>
@@ -448,74 +451,94 @@ function BlackjackCamera() {
 													? <img src={image} alt="Caméra de la table" />
 													: <p className="bj-camera-attente">En attente de la caméra du dealer...</p>}
 										</div>
+										{aToken &&role === "spectateur" && (salon?.status === "waiting" || salon?.status === "finished") && (
+											<div className="has-text-centered mt-4">
+												<button
+													type="button"
+													className="button is-warning is-medium"
+													onClick={() => rejoindrePartie({
+														salonId,
+														salon,
+														socket,
+														setSalon,
+														setRole,
+														setMessage,
+														setChargement,
+													})}
+													disabled={chargement}
+												>
+													Rejoindre la partie
+												</button>
+											</div>
+										)}
 
 										{secondesAvantManche !== null && <p className="has-text-centered mt-4">
 											<span className="tag is-medium is-info">Début de la manche dans {secondesAvantManche} s</span>
 										</p>}
 
-									{role === "joueur" && salon?.status === "waiting" && Number(moi?.bet) > 0 && (
-										<p className="has-text-centered mt-4">
-											<span className="tag is-medium is-warning">Votre mise : {Number(moi.bet).toFixed(2)} $</span>
-										</p>
-									)}
-									{role === "joueur" && (salon?.status === "finished"
-										|| (salon?.status === "waiting" && Number(moi?.bet ?? 0) === 0)) && (
-										<form className="field has-addons has-addons-centered mt-4" onSubmit={miser}>
-											<div className="control">
-												<input
-													className="input"
-													type="number"
-													min="0.01"
-													step="0.01"
-													placeholder={salon?.status === "finished" ? "Mise pour la prochaine manche" : "Montant"}
-													aria-label="Montant de la mise"
-													value={montantMise}
-													onChange={(e) => setMontantMise(e.target.value)}
-													disabled={chargement}
-												/>
-											</div>
-											<div className="control">
-												<button className="button is-warning" type="submit" disabled={chargement}>
-													{salon?.status === "finished" ? "Miser pour rejouer" : "Miser"}
+										{role === "joueur" && salon?.status === "waiting" && Number(moi?.bet) > 0 && (
+											<p className="has-text-centered mt-4">
+												<span className="tag is-medium is-warning">Votre mise : {Number(moi.bet).toFixed(2)} $</span>
+											</p>
+										)}
+										{role === "joueur" && (salon?.status === "finished"
+											|| (salon?.status === "waiting" && Number(moi?.bet ?? 0) === 0)) && (
+												<form className="field has-addons has-addons-centered mt-4" onSubmit={miser}>
+													<div className="control">
+														<input
+															className="input"
+															type="number"
+															min="0.01"
+															step="0.01"
+															placeholder={salon?.status === "finished" ? "Mise pour la prochaine manche" : "Montant"}
+															aria-label="Montant de la mise"
+															value={montantMise}
+															onChange={(e) => setMontantMise(e.target.value)}
+															disabled={chargement}
+														/>
+													</div>
+													<div className="control">
+														<button className="button is-warning" type="submit" disabled={chargement}>
+															{salon?.status === "finished" ? "Miser pour rejouer" : "Miser"}
+														</button>
+													</div>
+												</form>
+											)}
+										{role === "joueur" && salon?.status === "playing" && Number(moi?.bet ?? 0) === 0 && (
+											<p className="has-text-centered mt-4" role="status">La manche est en cours. Vous pourrez miser à la prochaine manche.</p>
+										)}
+										{role === "joueur" && solde !== null && (
+											<p className="has-text-centered mt-3">Solde disponible : {solde.toFixed(2)} $</p>
+										)}
+										{role === "joueur" && (
+											<div className="buttons is-centered mt-4" aria-label="Actions de blackjack">
+												<button
+													className="button is-light is-medium"
+													type="button"
+													onClick={() => actionJoueur("hit")}
+													disabled={!peutAgir || chargement}
+												>
+													<span className="icon"><i className="fas fa-plus" /></span><span>Tirer</span>
+												</button>
+												<button
+													className="button is-light is-medium"
+													type="button"
+													onClick={() => actionJoueur("stand")}
+													disabled={!peutAgir || chargement}
+												>
+													<span className="icon"><i className="fas fa-hand-paper" /></span><span>Rester</span>
+												</button>
+												<button
+													className="button is-warning is-medium"
+													type="button"
+													onClick={() => actionJoueur("double")}
+													disabled={!peutDoubler || chargement}
+													title={solde === null ? "Solde indisponible" : "Disponible avec deux cartes et un solde suffisant"}
+												>
+													<span className="icon"><i className="fas fa-coins" /></span><span>Doubler</span>
 												</button>
 											</div>
-										</form>
-									)}
-									{role === "joueur" && salon?.status === "playing" && Number(moi?.bet ?? 0) === 0 && (
-										<p className="has-text-centered mt-4" role="status">La manche est en cours. Vous pourrez miser à la prochaine manche.</p>
-									)}
-									{role === "joueur" && solde !== null && (
-										<p className="has-text-centered mt-3">Solde disponible : {solde.toFixed(2)} $</p>
-									)}
-									{role === "joueur" && (
-										<div className="buttons is-centered mt-4" aria-label="Actions de blackjack">
-											<button
-												className="button is-light is-medium"
-												type="button"
-												onClick={() => actionJoueur("hit")}
-												disabled={!peutAgir || chargement}
-											>
-												<span className="icon"><i className="fas fa-plus" /></span><span>Tirer</span>
-											</button>
-											<button
-												className="button is-light is-medium"
-												type="button"
-												onClick={() => actionJoueur("stand")}
-												disabled={!peutAgir || chargement}
-											>
-												<span className="icon"><i className="fas fa-hand-paper" /></span><span>Rester</span>
-											</button>
-											<button
-												className="button is-warning is-medium"
-												type="button"
-												onClick={() => actionJoueur("double")}
-												disabled={!peutDoubler || chargement}
-												title={solde === null ? "Solde indisponible" : "Disponible avec deux cartes et un solde suffisant"}
-											>
-												<span className="icon"><i className="fas fa-coins" /></span><span>Doubler</span>
-											</button>
-										</div>
-									)}
+										)}
 									</div>
 								</div>
 							</div>
@@ -548,9 +571,9 @@ function BlackjackCamera() {
 									<span className="tag is-medium is-danger" role="status">{statutCamera.texte}</span>
 								)}
 
-                                {secondesAvantManche !== null && <p className="has-text-centered mt-4">
-                                    <span className="tag is-medium is-info">Début de la manche dans {secondesAvantManche} s</span>
-                                </p>}
+								{secondesAvantManche !== null && <p className="has-text-centered mt-4">
+									<span className="tag is-medium is-info">Début de la manche dans {secondesAvantManche} s</span>
+								</p>}
 							</div>
 
 							<Chat salonId={salonId} />
