@@ -69,7 +69,14 @@ function Chat({ salonId }) {
         {messages.map((m) => (
           <li key={m._id}>
             {m.role === "dealer" && (
-              <span className="tag is-warning is-small mr-1">Croupier</span>
+              <span
+                className="chat-role-croupier mr-1"
+                title="Croupier"
+                aria-label="Croupier"
+                role="img"
+              >
+                <i className="fas fa-crown" />
+              </span>
             )}
             <strong style={{ color: couleurPour(m.nom) }}>{m.nom}</strong> :{" "}
             {m.texte}
@@ -80,7 +87,7 @@ function Chat({ salonId }) {
       {erreur && <p className="chat-erreur">{erreur}</p>}
       <form className="chat-form" onSubmit={envoyer}>
         <input
-          className="input is-small"
+          className="input"
           maxLength={200}
           value={texte}
           disabled={!connecte}
@@ -89,7 +96,7 @@ function Chat({ salonId }) {
           }
           onChange={(e) => setTexte(e.target.value)}
         />
-        <button className="button is-small is-link" disabled={!connecte}>
+        <button className="button" disabled={!connecte} style={{ background: "#0f7a3b", borderColor: "#0f7a3b", color: "#fff" }}>
           Envoyer
         </button>
       </form>

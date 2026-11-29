@@ -7,6 +7,8 @@ export default function Navbar({ isLoggedIn, setIsLoggedIn, soldeGlobal }) {
     const location = useLocation();
     const navigate = useNavigate();
     const isComptePage = location.pathname === "/compte";
+    const tableActuelle = location.pathname.match(/^\/jeux\/blackjack-camera\/([^/]+)/)?.[1];
+    const tablePrecedente = isComptePage ? location.state?.retourTable : null;
     const [solde, setSolde] = useState(null);
 
     // Déconnecté : pas besoin de remettre solde à null, il n'est affiché que si isLoggedIn
@@ -101,18 +103,30 @@ export default function Navbar({ isLoggedIn, setIsLoggedIn, soldeGlobal }) {
                 <div className="navbar-end">
                     {isLoggedIn && !isComptePage && (soldeGlobal ?? solde) !== null && (
                         <div className="navbar-item">
-                            <span className="tag is-success">
-                                <span className="icon"><i className="fas fa-coins" /></span>
-                                <span>Solde : {formatArgent(soldeGlobal ?? solde)}</span>
-                            </span>
+                            <div className="navbar-item">
+                                <span className="tag is-success is-medium">
+                                    <span className="icon"><i className="fas fa-coins" /></span>
+                                    <span>Solde : {solde !== null ? `${Number(solde).toFixed(2)} $` : "0.00 $"}</span>
+                                </span>
+                            </div>
                         </div>
                     )}
                     {isLoggedIn ? (
                         <>
                             {!isComptePage && (
                                 <div className="navbar-item">
-                                    <button className="button is-light" onClick={() => navigate("/compte")}>
+                                    <button className="button is-light" onClick={() => navigate("/compte", { state: tableActuelle ? { retourTable: tableActuelle } : undefined })}>
                                         Compte
+                                    </button>
+                                </div>
+                            )}
+                            {tablePrecedente && (
+                                <div className="navbar-item">
+                                    <button
+                                        className="button is-warning"
+                                        onClick={() => navigate(`/jeux/blackjack-camera/${tablePrecedente}`)}
+                                    >
+                                        Revenir à la table
                                     </button>
                                 </div>
                             )}

@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { creerSocketApercu } from "../services/socket.js";
+import { useImagesRecues } from "../services/useImagesRecues.js";
+import "./Blackjack.css";
 
 import {
 	API_URL,
@@ -133,6 +136,35 @@ function Salon({ setIsLoggedIn }) {
 		if (data?.salon) ouvrirTable(idS);
 	}
 
+	function ApercuCamera({ salonId }) {
+		const [socket] = useState(creerSocketApercu);
+		const [delaiPasse, setDelaiPasse] = useState(false); // évite d'afficher « aucune caméra » avant la 1re image
+
+		useEffect(() => {
+			const rejoindre = () => socket.emit("join", salonId, () => { });
+			const minuterie = window.setTimeout(() => setDelaiPasse(true), 3000);
+			socket.on("connect", rejoindre);
+			socket.connect();
+			return () => {
+				window.clearTimeout(minuterie);
+				socket.off("connect", rejoindre);
+				socket.disconnect();
+			};
+		}, [socket, salonId]);
+
+		const { image, enDirect } = useImagesRecues(true, socket);
+
+		return (
+			<div className="bj-camera-croupier">
+				{image && enDirect
+					? <img src={image} alt={`Caméra du salon ${salonId.slice(-6)}`} />
+					: delaiPasse
+						? <p className="bj-camera-erreur" role="status">Aucune caméra détectée.</p>
+						: <p className="bj-camera-attente">Connexion à la caméra...</p>}
+			</div>
+		);
+	}
+
 	return (
 		<section
 			className="section"
@@ -146,7 +178,7 @@ function Salon({ setIsLoggedIn }) {
 		>
 			<div className="container">
 				<div className="level is-mobile" style={{ display: "flex", alignItems: "center", justifyContent: "center", marginBottom: "2.2rem" }}>
-					<h1 className="title is-2 mb-0" style={{ color : "#d4af37"}}>Salons de blackjack</h1>
+					<h1 className="title is-2 mb-0" style={{ color: "#d4af37" }}>Salons de blackjack</h1>
 				</div>
 
 				{avis && <div className="notification is-warning is-light mt-4 mb-8" role="status">
@@ -222,14 +254,10 @@ function Salon({ setIsLoggedIn }) {
 								<div key={idSalon(salonDisponible)} className="column is-one-third-desktop is-half-tablet is-full-mobile" style={{ display: "flex" }}>
 									<div className="card" style={{ height: "100%", minHeight: "300px", width: "100%", marginBottom: 0, border: "1px solid #d6d6d6", borderRadius: "14px", boxShadow: "0 8px 20px rgba(0,0,0,0.08)", display: "flex", flexDirection: "column" }}>
 										<header className="card-header" style={{ background: "linear-gradient(90deg, #0f7a3b 0%, #1ca35c 50%, #0d5f2d 100%)", borderRadius: "14px 14px 0 0" }}>
-											<p className="card-header-title">Salon {idSalon(salonDisponible).slice(-6)}</p>
+											<p className="card-header-title">Salon {idSalon(salonDisponible).slice(-6)}, {placesLibres} places libres</p>
 										</header>
-										<div className="card-content" style={{ padding: "1.2rem 1.2rem 0.8rem", flex: "1 1 auto" }}>
-											<div className="content" style={{ marginBottom: 0 }}>
-												<p style={{ marginBottom: "0.6rem" }}><strong>État :</strong> {salonDisponible.status === "playing" ? "En cours" : "En attente"}</p>
-												<p style={{ marginBottom: "0.6rem" }}><strong>Joueurs :</strong> {salonDisponible.players.length} / 6</p>
-												<p style={{ marginBottom: 0 }}><strong>Places libres :</strong> {placesLibres}</p>
-											</div>
+										<div className="card-content" style={{ padding: "0.75rem", flex: "1 1 auto" }}>
+											<ApercuCamera salonId={idSalon(salonDisponible)} />
 										</div>
 										<footer className="card-footer" style={{ background: "linear-gradient(90deg, #0f7a3b 0%, #1ca35c 50%, #0d5f2d 100%)", padding: "0.75rem", borderRadius: "0 0 14px 14px", marginTop: "auto" }}>
 											<div style={{ width: "100%" }}>{boutonAction}</div>

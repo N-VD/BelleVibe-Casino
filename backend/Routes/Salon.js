@@ -110,9 +110,12 @@ router.post('/addPlayer', authentifier, async (req, res) => {
             return res.status(409).json({ message: 'Cette place est déjà occupée.' });
         }
 
+        const compte = await Compte.findById(req.user.id).select('nom');
+
         // Quand le joueur arriver il attend de reçevoir ses cartes
         salon.players.push({
             id_compte: req.user.id,
+            nom: compte?.nom ?? req.user.nom,
             seat_index,
             hands: [],
             bet: 0,
