@@ -165,6 +165,27 @@ function Salon({ setIsLoggedIn }) {
 		);
 	}
 
+	// Simple compte à rebours pour le message d'erreur
+	useEffect(() => {
+		if (!message) return;
+
+		const timer = setTimeout(() => setMessage(""), 2000);
+
+		return () => clearTimeout(timer);
+	}, [message]);
+
+	// dans ton composant
+	useEffect(() => {
+		if (!avis) return;
+
+		const timer = setTimeout(() => {
+			setAvis(null);
+			navigate(location.pathname, { replace: true, state: null });
+		}, 2000);
+
+		return () => clearTimeout(timer);
+	}, [avis, navigate, location.pathname]);
+
 	return (
 		<section
 			className="section"
@@ -181,21 +202,16 @@ function Salon({ setIsLoggedIn }) {
 					<h1 className="title is-2 mb-0" style={{ color: "#d4af37" }}>Salons de blackjack</h1>
 				</div>
 
-				{avis && <div className="notification is-warning is-light mt-4 mb-8" role="status">
-					<button
-						className="delete"
-						aria-label="Fermer la notification"
-						onClick={() => {
-							setAvis(null);
-							navigate(location.pathname, { replace: true, state: null }); // ne revient pas après un rafraîchissement
-						}}
-					/>
-					{avis}
-				</div>}
-				{message && <div className="notification is-danger is-light mt-4 mb-8" role="alert">
-					<button className="delete" aria-label="Fermer la notification" onClick={() => setMessage("")} />
-					{message}
-				</div>}
+				{avis && (
+					<p className="has-text-centered mb-4" role="status">
+						{avis}
+					</p>
+				)}
+				{message && (
+					<p className="has-text-centered mb-4" role="alert">
+						{message}
+					</p>
+				)}
 
 				{salons.length === 0 ? (
 					<div className="box has-text-centered" style={{ border: "1px solid #d6d6d6" }}>

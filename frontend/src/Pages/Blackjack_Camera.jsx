@@ -324,7 +324,7 @@ function BlackjackCamera() {
 		const reponse = await demander("salon:close");
 		setChargement(false);
 		if (reponse?.error) return setMessage(reponse.error);
-		navigate("/");
+		navigate("/", { replace: true, state: { message: "Ce salon a été fermé." } });
 	}
 
 	async function miser(evenement) {
@@ -376,6 +376,15 @@ function BlackjackCamera() {
 
 	useCaptureCamera(filme, socket, videoRef, setStatutCamera);
 	const { image } = useImagesRecues(role !== null && !filme, socket); // en attendant le rôle : rien
+
+	// Simple compte à rebours pour le message d'erreur
+	useEffect(() => {
+		if (!message) return;
+
+		const timer = setTimeout(() => setMessage(""), 2000);
+
+		return () => clearTimeout(timer);
+	}, [message]);
 
 	return (
 		<section className="section" style={{
@@ -524,16 +533,22 @@ function BlackjackCamera() {
 						</div>
 					</div>
 
-					{message && <div className="notification is-danger is-light mt-4 mb-0" role="alert">
-						<button className="delete" aria-label="Fermer la notification" onClick={() => setMessage("")} />
-						{message}
-					</div>}
+					{message && (
+						<p className="has-text-centered mb-4" role="alert">
+							{message}
+						</p>
+					)}
 				</div>
 			} {role === "dealer" &&
 				<>
 					{/* VUE POUR LE CROUPIER */}
 					<div className="bj-croupier-page">
 						<div className="bj-croupier-colonne">
+							{message && (
+								<p className="has-text-warning-red mb-0" role="alert">
+									{message}
+								</p>
+							)}
 							<div className="buttons is-centered" style={{ display: "flex", justifyContent: "center", gap: "0.75rem", flexWrap: "wrap" }}>
 								<button
 									className="button is-warning"
@@ -568,13 +583,6 @@ function BlackjackCamera() {
 							</div>
 
 							<Chat salonId={salonId} />
-
-							{message && (
-								<div className="notification is-danger is-light mt-2 mb-0" role="alert">
-									<button className="delete" aria-label="Fermer la notification" onClick={() => setMessage("")} />
-									{message}
-								</div>
-							)}
 						</div>
 						<div className="bj-joueurs-cartes">
 							<TableauPartie salon={salon} idCompte={null} />
