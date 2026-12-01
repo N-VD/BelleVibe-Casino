@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { connecterSocket } from "../services/socket.js";
 import "./Blackjack.css";
 import Chat from "./Chat.jsx";
-import { lireUtilisateur } from "./reglesBlackjack/outils.js";
+import { API_URL, lireUtilisateur } from "./reglesBlackjack/outils.js";
 
 const FPS_ENVOI = 10;
 const QUALITE_JPEG = 0.7;
@@ -15,6 +15,13 @@ function messageErreurCamera(erreur) {
 	if (erreur?.name === "NotFoundError") return "Aucune caméra détectée sur cet ordinateur.";
 	if (erreur?.name === "NotReadableError") return "La caméra est déjà utilisée par un autre programme.";
 	return "Impossible d'ouvrir la caméra.";
+}
+
+/** Entrée : joueurs du salon; sortie : un siège libre au hasard (0 à 5) ou null. Hors du composant : Math.random y est interdit par le lint. */
+function siegeLibreAuHasard(joueurs = []) {
+	const occupes = new Set(joueurs.map((player) => player.seat_index));
+	const libres = Array.from({ length: 6 }, (_, index) => index).filter((index) => !occupes.has(index));
+	return libres.length ? libres[Math.floor(Math.random() * libres.length)] : null;
 }
 
 /**
@@ -163,6 +170,12 @@ function BlackjackCamera() {
                 : null;
 
 	const moi = salon?.players?.find((player) => String(player.id_compte) === String(lireUtilisateur()?.id));
+	// Un spectateur connecté avec le rôle player peut s'asseoir si aucune manche n'est en cours (en attente ou terminée)
+	const peutPrendrePlace = role === "spectateur"
+		&& Boolean(localStorage.getItem("token"))
+		&& lireUtilisateur()?.role?.toLowerCase() === "player"
+		&& salon && salon.status !== "playing"
+		&& (salon.players?.length ?? 0) < 6;
 
 	/** Entrée : nom de l'événement; sortie : Promise de la réponse du serveur (erreur si pas de réponse en 5 s). */
 	function demander(evenement, ...donnees) {
@@ -194,6 +207,32 @@ function BlackjackCamera() {
 		setChargement(false);
 		if (reponse?.error) return setMessage(reponse.error);
 		navigate("/");
+	}
+
+	/** Entrée : aucune; sortie : Promise résolue quand le spectateur est devenu joueur (siège libre au hasard). */
+	async function prendrePlace() {
+		const seat_index = siegeLibreAuHasard(salon?.players);
+		if (seat_index === null) return setMessage("Ce salon est complet.");
+		setChargement(true);
+		try {
+			const response = await fetch(`${API_URL}/addPlayer`, {
+				method: "POST",
+				headers: { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("token")}` },
+				body: JSON.stringify({ salonId, seat_index }),
+			});
+			const data = await response.json();
+			if (!response.ok) return setMessage(data.message || "Impossible de rejoindre la partie.");
+			// Nouveau "join" : le serveur recalcule le rôle (joueur) et prévient la table
+			const reponse = await demander("join", salonId);
+			if (reponse?.error) return setMessage(reponse.error);
+			setMessage("");
+			if (reponse?.role) setRole(reponse.role);
+			if (reponse?.salon) setSalon(reponse.salon);
+		} catch {
+			setMessage("Impossible de joindre le serveur. Réessayez plus tard.");
+		} finally {
+			setChargement(false);
+		}
 	}
 
 	async function miser(evenement) {
@@ -255,6 +294,14 @@ function BlackjackCamera() {
 										<span className="tag is-medium is-info">Début de la manche dans {secondesAvantManche} s</span>
 									</p>}
 									{salon?.status === "playing" && <p className="has-text-centered mt-4"><span className="tag is-medium is-success">Manche en cours</span></p>}
+									{salon?.status === "finished" && <p className="has-text-centered mt-4"><span className="tag is-medium is-dark">Partie terminée</span></p>}
+
+									{peutPrendrePlace && <p className="has-text-centered mt-4">
+										<button className="button is-warning" onClick={prendrePlace} disabled={chargement}>
+											<span className="icon"><i className="fas fa-chair" /></span>
+											<span>Rejoindre en tant que joueur</span>
+										</button>
+									</p>}
 
 									{role === "joueur" && (Number(moi?.bet) > 0
 										? <p className="has-text-centered mt-4"><span className="tag is-medium is-warning">Votre mise : {moi.bet} $</span></p>

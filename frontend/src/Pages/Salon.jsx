@@ -228,7 +228,7 @@ function Salon({ setIsLoggedIn }) {
 										className="button is-warning"
 										style={{ flex: "0 0 85%", minWidth: 0, width: "85%" }}
 										onClick={() => rejoindreSalon(salonDisponible)}
-										disabled={chargement || (!joueurExistant && (salonDisponible.status !== "waiting" || placesLibres === 0))}
+										disabled={chargement || (!joueurExistant && (salonDisponible.status === "playing" || placesLibres === 0))}
 									>
 										{joueurExistant ? "Revenir au salon" : "Jouer"}
 									</button>
@@ -244,7 +244,7 @@ function Salon({ setIsLoggedIn }) {
 										</header>
 										<div className="card-content" style={{ padding: "1.2rem 1.2rem 0.8rem", flex: "1 1 auto" }}>
 											<div className="content" style={{ marginBottom: 0 }}>
-												<p style={{ marginBottom: "0.6rem" }}><strong>État :</strong> {salonDisponible.status === "playing" ? "En cours" : "En attente"}</p>
+												<p style={{ marginBottom: "0.6rem" }}><strong>État :</strong> {salonDisponible.status === "playing" ? "En cours" : salonDisponible.status === "finished" ? "Terminée" : "En attente"}</p>
 												<p style={{ marginBottom: "0.6rem" }}><strong>Joueurs :</strong> {salonDisponible.players.length} / 6</p>
 												<p style={{ marginBottom: 0 }}><strong>Places libres :</strong> {placesLibres}</p>
 											</div>

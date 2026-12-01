@@ -47,10 +47,8 @@ router.post('/createSalon', authentifier, async (req, res) => {
 // Accessible sans compte : un invité voit la liste pour aller regarder une table (rôle spectateur dans le socket)
 router.get('/salons', authentifierOptionnel, async (req, res) => {
     try {
-        const role = req.user?.role?.toLowerCase();
-        const filtre = role === 'dealer' || role === 'admin'
-            ? { status: { $in: ['waiting', 'playing', 'finished'] } }
-            : { status: { $in: ['waiting', 'playing'] } };
+        // Les salons terminés restent visibles : un joueur peut y prendre place pour la prochaine manche
+        const filtre = { status: { $in: ['waiting', 'playing', 'finished'] } };
         // Un invité n'a pas besoin des id de comptes (savoir s'il est assis, qui a créé le salon)
         const champs = req.user
             ? '_id created_by status players.id_compte players.seat_index created_at'
@@ -99,8 +97,8 @@ router.post('/addPlayer', authentifier, async (req, res) => {
             return res.status(409).json({ message: 'Ce salon est complet.' });
         }
 
-        // Un joueur ne peut pas rejoindre un partie au milieur d'une manche
-        if (salon.status !== 'waiting') {
+        // Un joueur ne peut pas rejoindre une partie au milieu d'une manche (en attente ou terminée : permis)
+        if (salon.status === 'playing') {
             return res.status(409).json({ message: 'Ce salon n’accepte pas de joueurs pour le moment.' });
         }
 
