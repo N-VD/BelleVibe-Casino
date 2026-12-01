@@ -4,7 +4,7 @@ const { authentifier, authentifierOptionnel } = require('../fonctionsCommunes');
 const Salon = require('../models/salon');
 const Compte = require('../models/compte');
 const Transaction = require('../models/transaction');
-const { notifierSalonFerme, notifierSalonMisAJour } = require('../sockets/socketServer');
+const { notifierSalonFerme, notifierSalonMisAJour, notifierLobby } = require('../sockets/socketServer');
 const { appliquerActionJoueur } = require('../jeux/partieSalon');
 const { tenterReglementManche } = require('../jeux/reglementManche');
 //const { verifierTimeoutEtLimite } = require('./Fontion/timeOut');
@@ -37,6 +37,7 @@ router.post('/createSalon', authentifier, async (req, res) => {
             players: [],
             currentTurnSeat: -1
         });
+        notifierLobby(); // le nouveau salon apparaît dans le lobby
 
         return res.status(201).json({ message: 'Salon créé', salon })
     } catch (error) {
@@ -47,10 +48,8 @@ router.post('/createSalon', authentifier, async (req, res) => {
 // Accessible sans compte : un invité voit la liste pour aller regarder une table (rôle spectateur dans le socket)
 router.get('/salons', authentifierOptionnel, async (req, res) => {
     try {
-        const role = req.user?.role?.toLowerCase();
-        const filtre = role === 'dealer' || role === 'admin'
-            ? { status: { $in: ['waiting', 'playing', 'settling', 'finished'] } }
-            : { status: { $in: ['waiting', 'playing', 'settling'] } };
+        // Les salons terminés restent visibles : un joueur peut y prendre place pour la prochaine manche
+        const filtre = { status: { $in: ['waiting', 'playing', 'settling', 'finished'] } };
         // Un invité n'a pas besoin des id de comptes (savoir s'il est assis, qui a créé le salon)
         const champs = req.user
             ? '_id created_by status players.id_compte players.seat_index created_at'
