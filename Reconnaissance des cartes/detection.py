@@ -17,6 +17,7 @@ Corrections v6 (verrou instable, doublons, recherche permanente) :
     tiennent FRAMES_ABSENCE_MAX frames.
 
 Reglages a ajuster selon votre table/eclairage : SAT_MAX_BLANC, VAL_MIN_BLANC
+(table creme : --table-creme, reglages MARGE_SAT_CREME, ECART_TEINTE_CREME)
 (touche 'm' en detection = afficher le masque "blanc" pour verifier).
 
 --- Notes de la v5 ---
@@ -118,6 +119,23 @@ SAT_MAX_BLANC = 70             # saturation max d'un pixel "blanc carte" (0-255)
 VAL_MIN_BLANC = 120            # luminosite min d'un pixel "blanc carte" (0-255)
 FRACTION_BLANC_MIN = 0.60      # % du contour interieur de la carte qui doit etre blanc
 IOU_DOUBLON = 0.75             # recouvrement au-dela duquel deux detections = la meme carte (escalier ~0.5)
+
+# Table creme (--table-creme) : la balance des blancs de la webcam rend la table
+# neutre et les cartes bleutees, donc les cartes sont PLUS saturees que la table.
+# Mesures : table S ~25, bord des cartes S ~35-39, H ~101 pour les deux.
+# L'ecart est faible : on moyenne la saturation, et Canny ne sert plus (le bord
+# carte/table est trop pale pour lui).
+# Les seuils sont relatifs a la TABLE (mediane de l'image, qui est surtout de la
+# table) : une autre webcam ou un autre eclairage decale tout, pas l'ecart.
+TABLE_CREME = False            # mode_detection / mode_calibration seulement (--table-creme) ;
+                               # ailleurs, le mode est passe en parametre (creme=...), un par salon
+MARGE_SAT_CREME = 9            # carte = saturation >= saturation de la table + marge (ici 25 + 9 = 34)
+ECART_TEINTE_CREME = 10        # carte = teinte a +/- 10 de celle de la table (0-180)
+PAS_MEDIANE_CREME = 8          # mediane de la table sur 1 pixel sur 8 (plus rapide)
+FLOU_SAT_CREME = 9             # taille de la moyenne sur la saturation (px)
+FERMETURE_CREME = 15           # bouche les trous laisses par l'encre (px)
+OUVERTURE_CREME = 15           # coupe le bruit et les ponts avec l'ombre (px)
+ALPHA_SAT_CREME = 0.3          # moyenne dans le temps de la saturation (1 = aucune, plus petit = plus stable mais plus lent)
 
 # Lissage des coins
 ALPHA_LISSAGE = 0.25
@@ -294,8 +312,30 @@ def cartes_dans_silhouette(contour, forme_image):
     return meilleur[1]
 
 
-def masque_blanc(frame):
+def masque_blanc(frame, creme=False, suivi=None):
+    """`creme` : table creme (sinon fond fonce). `suivi` (SuiviCartes de la
+    camera / du salon) garde la moyenne de la saturation dans le temps ;
+    sans lui, on n'utilise que l'image actuelle."""
     hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+    if creme:
+        sat = cv2.blur(hsv[:, :, 1], (FLOU_SAT_CREME, FLOU_SAT_CREME)).astype(np.float32)
+        if suivi is not None:
+            if suivi.sat_moyenne is None or suivi.sat_moyenne.shape != sat.shape:
+                suivi.sat_moyenne = sat
+            else:
+                cv2.accumulateWeighted(sat, suivi.sat_moyenne, ALPHA_SAT_CREME)
+            sat = suivi.sat_moyenne
+        teinte = hsv[:, :, 0].astype(np.int16)
+        p = PAS_MEDIANE_CREME
+        sat_table = np.median(sat[::p, ::p])
+        teinte_table = np.median(teinte[::p, ::p])
+        ecart_teinte = np.abs(teinte - teinte_table)
+        ecart_teinte = np.minimum(ecart_teinte, 180 - ecart_teinte)  # la teinte fait le tour : 179 est a cote de 0
+        masque = ((sat >= sat_table + MARGE_SAT_CREME)
+                  & (ecart_teinte <= ECART_TEINTE_CREME)).astype(np.uint8) * 255
+        masque = cv2.morphologyEx(masque, cv2.MORPH_CLOSE, np.ones((FERMETURE_CREME, FERMETURE_CREME), np.uint8))
+        masque = cv2.morphologyEx(masque, cv2.MORPH_OPEN, np.ones((OUVERTURE_CREME, OUVERTURE_CREME), np.uint8))
+        return remplir(masque)
     return ((hsv[:, :, 1] <= SAT_MAX_BLANC) & (hsv[:, :, 2] >= VAL_MIN_BLANC)).astype(np.uint8) * 255
 
 
@@ -306,7 +346,12 @@ def remplir(masque):
     return plein
 
 
-def masque_cartes(frame, blanc):
+def masque_cartes(frame, blanc, creme=False):
+    if creme:
+        # Le masque suffit : il est deja nettoye et rempli dans masque_blanc().
+        contours, _ = cv2.findContours(blanc, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        return [c for c in contours if AIRE_MIN <= cv2.contourArea(c) <= AIRE_MAX_GROUPE]
+
     gris = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
     flou = cv2.GaussianBlur(gris, (5, 5), 0)
     bords = cv2.Canny(flou, 50, 150)
@@ -371,13 +416,13 @@ def supprimer_doublons_cartes(cartes):
     return gardees
 
 
-def detecter_cartes(frame, blanc=None):
+def detecter_cartes(frame, blanc=None, creme=False):
     """Retourne une liste de cartes : {"coins": [HG, HD, BD, BG] en portrait,
     "visibles": coins non caches parmi HG/HD/BD/BG}."""
     if blanc is None:
-        blanc = masque_blanc(frame)
+        blanc = masque_blanc(frame, creme)
     cartes = []
-    for contour in masque_cartes(frame, blanc):
+    for contour in masque_cartes(frame, blanc, creme):
         cartes.extend(cartes_dans_silhouette(contour, frame.shape))
     cartes = [c for c in cartes if contour_est_blanc(c["coins"], blanc)]
     return supprimer_doublons_cartes(cartes)
@@ -677,6 +722,7 @@ class SuiviCartes:
     def __init__(self):
         self.pistes = []
         self.compteur = 0
+        self.sat_moyenne = None  # table creme : moyenne de la saturation (masque_blanc)
 
     def reinitialiser(self):
         self.pistes = []
@@ -973,7 +1019,7 @@ def mode_calibration(rang):
         COIN_LARGEUR = max(20, cv2.getTrackbarPos("Largeur zone", "Reglages coin"))
         COIN_HAUTEUR = max(20, cv2.getTrackbarPos("Hauteur zone", "Reglages coin"))
 
-        cartes = detecter_cartes(frame)
+        cartes = detecter_cartes(frame, creme=TABLE_CREME)
         affichage = frame.copy()
         for c in cartes:
             cv2.polylines(affichage, [c["coins"].astype(int)], True, (0, 255, 0), 3)
@@ -1063,15 +1109,16 @@ def dessiner_main(affichage, main, pistes_main):
     cv2.putText(affichage, texte, (x, y), cv2.FONT_HERSHEY_SIMPLEX, 0.9, couleur, 2)
 
 
-def traiter_image(frame, suivi, templates, blanc=None):
+def traiter_image(frame, suivi, templates, blanc=None, creme=False):
     """Analyse une image, sans rien dessiner ni afficher (utilisable dans
     Docker). `suivi` garde l'historique : il en faut un par camera / salon.
+    `creme` : table creme (sinon fond fonce), choisi par salon.
     Retourne (mains, groupes, redressee) : les mains pour l'API, les pistes
     de chaque main (pour dessiner) et la premiere carte non verrouillee
     redressee (debug, ou None)."""
     if blanc is None:
-        blanc = masque_blanc(frame)
-    pistes_vues = suivi.mettre_a_jour(detecter_cartes(frame, blanc))
+        blanc = masque_blanc(frame, creme, suivi)
+    pistes_vues = suivi.mettre_a_jour(detecter_cartes(frame, blanc, creme))
 
     redressee_debug = None
     for piste in pistes_vues:
@@ -1115,8 +1162,8 @@ def mode_detection(url_api=None, url_serveur=None, salon_id=None):
         if not ok:
             break
 
-        blanc = masque_blanc(frame)
-        mains, groupes, redressee = traiter_image(frame, suivi, templates, blanc)
+        blanc = masque_blanc(frame, TABLE_CREME, suivi)
+        mains, groupes, redressee = traiter_image(frame, suivi, templates, blanc, TABLE_CREME)
         if voir_masque:
             cv2.imshow("DEBUG - Masque blanc (cartes = blanc)", cv2.resize(blanc, None, fx=0.5, fy=0.5))
         if redressee is not None:
@@ -1175,10 +1222,13 @@ if __name__ == "__main__":
                         help="_id Mongo du salon a qui envoyer le feed video")
     parser.add_argument("--camera", type=int, default=0,
                         help="Index de la camera (defaut: 0 = webcam integree, 1 = webcam USB)")
+    parser.add_argument("--table-creme", action="store_true",
+                        help="Table creme au lieu d'un tapis fonce (voir MARGE_SAT_CREME)")
     args = parser.parse_args()
 
     DOSSIER_TEMPLATES = args.dossier
     INDEX_CAMERA = args.camera
+    TABLE_CREME = args.table_creme
 
     if args.calibrer:
         mode_calibration(args.calibrer)
