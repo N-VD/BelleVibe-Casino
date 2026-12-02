@@ -6,7 +6,6 @@ import Compte from "./Pages/Compte.jsx";
 import Navbar from "./Pages/Navbar.jsx";
 import AuthPopup from "./Pages/AuthPopup.jsx";
 import Salon from "./Pages/Salon.jsx";
-import Blackjack from "./Pages/Blackjack.jsx";
 import BlackjackCamera from "./Pages/Blackjack_Camera.jsx";
 import GithubCallback from "./Pages/GithubCallback.jsx";
 import { API_URL } from "./Pages/reglesBlackjack/constantes.js";
@@ -60,6 +59,16 @@ function Routeur() {
 		};
 	}, [isLoggedIn]);
 
+	// Les pages qui changent le solde (ex. fin de manche) le signalent par "solde:mis-a-jour" (services/solde.js)
+	useEffect(() => {
+		const mettreAJourSolde = (event) => {
+			const nouveauSolde = event.detail?.solde;
+			if (typeof nouveauSolde === "number") setSolde(nouveauSolde);
+		};
+		window.addEventListener("solde:mis-a-jour", mettreAJourSolde);
+		return () => window.removeEventListener("solde:mis-a-jour", mettreAJourSolde);
+	}, []);
+
 	const fond = <Salon isLoggedIn={false} setIsLoggedIn={setIsLoggedIn} setSoldeGlobal={setSolde} />;
 
 	return (
@@ -111,7 +120,7 @@ function Routeur() {
 				/>
 				<Route
 					path="/jeux/blackjack"
-					element={isLoggedIn ? <Blackjack isLoggedIn={isLoggedIn} setIsLoggedIn={setIsLoggedIn} /> : <Navigate to="/login" replace />}
+					element={<Navigate to="/" replace />}
 				/>
 				<Route
 					path="/jeux/blackjack-camera/:id"
