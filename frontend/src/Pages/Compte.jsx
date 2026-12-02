@@ -160,6 +160,21 @@ export default function Compte({ setSoldeGlobal, setIsLoggedIn }) {
 
   // Fonction pour valider l'ajout d'argent
   const validerArgent = async (typeAction) => {
+    if (typeAction === "retraitAll") {
+      if (solde === null || Number(solde) <= 0) {
+        setMessage("Votre solde est déjà à zéro.");
+        return;
+      }
+
+      const succes = await retirerArgent(Number(solde));
+
+      if (succes) {
+        setMontantArgent("");
+        setModifierSolde(false);
+        setMessage("");
+      }
+      return;
+    }
     const montant = Number(montantArgent);
 
     if (!Number.isFinite(montant) || montant <= 0) {
@@ -176,6 +191,7 @@ export default function Compte({ setSoldeGlobal, setIsLoggedIn }) {
       setModifierSolde(false);
       setMessage("");
     }
+
   };
 
   // Fonction pour valider le nom d'utilisateur
@@ -440,6 +456,14 @@ export default function Compte({ setSoldeGlobal, setIsLoggedIn }) {
                 onClick={() => validerArgent("retrait")}
               >
                 Retirer
+              </button>
+              <button
+                className="button"
+                style={{ background: "#ff9901", borderColor: "#ff9901", color: "#fff" }}
+                type="button"
+                onClick={() => validerArgent("retraitAll")}
+              >
+                Retirer tout
               </button>
               <button
                 className="button"
