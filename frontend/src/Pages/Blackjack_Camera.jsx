@@ -117,7 +117,7 @@ function CartesDetectees({ cartes }) {
 	);
 }
 
-async function resetCartes(salonId, setSalon, setTitreStatut) {
+async function resetCartes(salonId, setSalon) {
 	const token = localStorage.getItem("token");
 	if (!token) return;
 
@@ -138,11 +138,6 @@ async function resetCartes(salonId, setSalon, setTitreStatut) {
 
 		if (donnees.salon) {
 			setSalon(donnees.salon);
-			setTitreStatut(
-				(donnees.salon.players ?? []).length === 0
-					? "En attente de joueurs..."
-					: texteStatutManche(donnees.salon.status)
-			);
 		}
 	} catch (erreur) {
 		console.error(erreur.message);
@@ -238,7 +233,11 @@ function BlackjackCamera() {
 	const [statutCamera, setStatutCamera] = useState(null);
 	const [montantMise, setMontantMise] = useState("");
 	const [solde, setSolde] = useState(null);
-	const [titreStatut, setTitreStatut] = useState("État de la manche indisponible");
+	const titreStatut = salon
+		? (salon.players ?? []).length === 0
+			? "En attente de joueurs..."
+			: texteStatutManche(salon.status)
+		: "État de la manche indisponible";
 	const revisionSolde = useRef(0);
 	const videoRef = useRef(null);
 	const [maintenant, setMaintenant] = useState(Date.now);
@@ -420,15 +419,6 @@ function BlackjackCamera() {
 		return () => clearTimeout(timer);
 	}, [message]);
 
-	useEffect(() => {
-		const joueurs = [...(salon?.players ?? [])];
-		setTitreStatut(
-			salon && joueurs.length === 0
-				? "En attente de joueurs..."
-				: texteStatutManche(salon?.status)
-		);
-	}, [salon]);
-
 	return (
 		<section className="section" style={{
 			backgroundImage: "linear-gradient(rgba(15, 23, 42, 0.45), rgba(15, 23, 42, 0.45)), url('/background.jpg')",
@@ -460,7 +450,7 @@ function BlackjackCamera() {
 
 								<div className="bj-live-layout" role="group" aria-label="Caméra et état de la manche">
 									<aside className="bj-live-state">
-										<TableauPartie salon={salon} idCompte={lireUtilisateur()?.id} compact onReset={() => resetCartes(salonId, setSalon, setTitreStatut)} estCroupier={role === "dealer"} titreStatut={titreStatut} />
+										<TableauPartie salon={salon} idCompte={lireUtilisateur()?.id} compact onReset={() => resetCartes(salonId, setSalon)} estCroupier={role === "dealer"} titreStatut={titreStatut} />
 									</aside>
 									<div className="bj-camera-zone">
 										<div className="bj-camera">
@@ -632,7 +622,7 @@ function BlackjackCamera() {
 							<TableauPartie
 								salon={salon}
 								idCompte={null}
-								onReset={() => resetCartes(salonId, setSalon, setTitreStatut)}
+								onReset={() => resetCartes(salonId, setSalon)}
 								estCroupier={role === "dealer"}
 								titreStatut={titreStatut}
 							/>
