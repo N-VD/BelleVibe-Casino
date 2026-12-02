@@ -562,6 +562,16 @@ function BlackjackCamera() {
 								>
 									<span>Fermer le salon</span>
 								</button>
+								<div className="field has-addons has-addons-centered mt-3">
+									<div className="control">
+										<button className={`button is-small ${typeTable === "fonce" ? "is-dark is-selected" : ""}`}
+											onClick={() => choisirTypeTable("fonce")}>Fond foncé</button>
+									</div>
+									<div className="control">
+										<button className={`button is-small ${typeTable === "creme" ? "is-warning is-selected" : ""}`}
+											onClick={() => choisirTypeTable("creme")}>Table crème</button>
+									</div>
+								</div>
 							</div>
 							<div className="bj-zone bj-zone-croupier-cam">
 								<div className="bj-camera-croupier">
