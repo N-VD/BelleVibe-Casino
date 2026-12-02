@@ -19,6 +19,13 @@ export function connecterSocket() {
     return socket;
 }
 
+export function creerSocketApercu() {
+	return io(SOCKET_URL, {
+		autoConnect: false,
+		forceNew: true,
+	});
+}
+
 /**
  * Ferme proprement la connexion Socket.io.
  */

@@ -380,8 +380,8 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	/* background: #0b2e20; */
-	/* border: 4px solid #6b4423; */
+	background: #000;
+	border: 4px solid #6b4423; 
 	border-radius: 12px;
 	overflow: hidden;
 	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
@@ -403,7 +403,7 @@
 .bj-camera img {
 	width: 100%;
 	height: 100%;
-	object-fit: contain;
+	object-fit: cover;
 }
 
 .bj-camera-attente {
@@ -540,7 +540,7 @@
 .bj-croupier-page {
 	display: flex;
 	align-items: flex-start;
-	gap: 1.5rem;
+	gap: 1rem;
 	width: 100%;
 	padding: 0;
 	margin: 0;
@@ -595,4 +595,56 @@
 	.bj-partie.is-compact {
 		max-height: none;
 	}
+}
+
+.bj-bouton-moyen,
+.buttons .button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.4em;
+	line-height: 1;
+}
+
+.buttons .button .icon {
+	margin: 0;
+	width: 1em;
+	height: 1em;
+}
+
+.buttons .button .icon i {
+	line-height: 1;
+	vertical-align: middle;
+}
+
+.chat-role-croupier {
+	color: #ffdd57;
+	font-size: 0.85rem;
+	margin-right: 0.35rem;
+}
+.chat-messages li {
+	margin-bottom: 0.5rem;
+}
+
+/* Retire la marge que Bulma met sous les boutons d'action */
+.bj-camera-zone .buttons,
+.bj-camera-zone .buttons:last-child {
+	margin-bottom: 0;
+}
+
+.bj-camera-zone .buttons .button {
+	margin-bottom: 0;
+}
+
+/* Réduit l'espace sous le contenu du cadre vert (2rem à l'origine) */
+.bj-table {
+	padding-bottom: 1rem;
+}
+
+.bj-croupier-page {
+    margin-top: -1rem;
+}
+
+.bj-zone-croupier-cam {
+	margin-top: -1rem;
 }

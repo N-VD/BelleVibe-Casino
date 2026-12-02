@@ -4,7 +4,7 @@ const { authentifier, authentifierOptionnel } = require('../fonctionsCommunes');
 const Salon = require('../models/salon');
 const Compte = require('../models/compte');
 const Transaction = require('../models/transaction');
-const { notifierSalonFerme, notifierSalonMisAJour } = require('../sockets/socketServer');
+const { notifierSalonFerme, notifierSalonMisAJour, notifierLobby } = require('../sockets/socketServer');
 const { appliquerActionJoueur } = require('../jeux/partieSalon');
 const { tenterReglementManche } = require('../jeux/reglementManche');
 //const { verifierTimeoutEtLimite } = require('./Fontion/timeOut');
@@ -37,6 +37,7 @@ router.post('/createSalon', authentifier, async (req, res) => {
             players: [],
             currentTurnSeat: -1
         });
+        notifierLobby(); // le nouveau salon apparaît dans le lobby
 
         return res.status(201).json({ message: 'Salon créé', salon })
     } catch (error) {
@@ -47,10 +48,8 @@ router.post('/createSalon', authentifier, async (req, res) => {
 // Accessible sans compte : un invité voit la liste pour aller regarder une table (rôle spectateur dans le socket)
 router.get('/salons', authentifierOptionnel, async (req, res) => {
     try {
-        const role = req.user?.role?.toLowerCase();
-        const filtre = role === 'dealer' || role === 'admin'
-            ? { status: { $in: ['waiting', 'playing', 'settling', 'finished'] } }
-            : { status: { $in: ['waiting', 'playing', 'settling'] } };
+        // Les salons terminés restent visibles : un joueur peut y prendre place pour la prochaine manche
+        const filtre = { status: { $in: ['waiting', 'playing', 'settling', 'finished'] } };
         // Un invité n'a pas besoin des id de comptes (savoir s'il est assis, qui a créé le salon)
         const champs = req.user
             ? '_id created_by status players.id_compte players.seat_index created_at'
@@ -77,9 +76,11 @@ router.post('/addPlayer', authentifier, async (req, res) => {
     }
 
     // S'assurer que le salon existe belle et bien
-    if (!salonId ||!mongoose.isValidObjectId(salonId)|| !Number.isInteger(seat_index) || seat_index < 0) {
+    if (!salonId || !mongoose.isValidObjectId(salonId) || !Number.isInteger(seat_index) || seat_index < 0) {
         return res.status(400).json({ message: 'salonId et seat_index sont obligatoires.' });
+
     }
+
 
     try {
         const salon = await Salon.findById(salonId);
@@ -100,18 +101,20 @@ router.post('/addPlayer', authentifier, async (req, res) => {
         }
 
         // Un joueur ne peut pas rejoindre un partie au milieur d'une manche
-        if (salon.status !== 'waiting') {
+        if (!['waiting', 'finished'].includes(salon.status)) {
             return res.status(409).json({ message: 'Ce salon n’accepte pas de joueurs pour le moment.' });
         }
-
         // Un joueur ne peut pas rejoinde un siege déja occupé
         if (salon.players.some((player) => player.seat_index === seat_index)) {
             return res.status(409).json({ message: 'Cette place est déjà occupée.' });
         }
 
+        const compte = await Compte.findById(req.user.id).select('nom');
+
         // Quand le joueur arriver il attend de reçevoir ses cartes
         salon.players.push({
             id_compte: req.user.id,
+            nom: compte?.nom ?? req.user.nom,
             seat_index,
             hands: [],
             bet: 0,
@@ -119,8 +122,25 @@ router.post('/addPlayer', authentifier, async (req, res) => {
             isTurn: false
         });
         salon.players.sort((a, b) => a.seat_index - b.seat_index);
+        if (salon.status === 'finished') {
+            salon.status = 'waiting';
+            salon.dealer_hand = [];
+            salon.currentTurnSeat = -1;
+            salon.players = salon.players.map((player) => ({
+                ...player.toObject?.() ?? player,
+                hands: [],
+                bet: 0,
+                status: 'waiting',
+                isTurn: false,
+            }));
+        }
+       
         salon.updated_at = new Date();
+       
+      
+
         await salon.save();
+        await notifierSalonMisAJour(salon);
 
         return res.status(201).json({ message: 'Joueur ajouté au salon.', salon });
     } catch (error) {
