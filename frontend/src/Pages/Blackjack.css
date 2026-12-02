@@ -648,3 +648,7 @@
 .bj-zone-croupier-cam {
 	margin-top: -1rem;
 }
+
+.bj-partie-entete + .bj-main-croupier {
+	margin-top: 0;
+}

@@ -135,10 +135,10 @@ router.post('/addPlayer', authentifier, async (req, res) => {
                 isTurn: false,
             }));
         }
-       
+
         salon.updated_at = new Date();
-       
-      
+
+
 
         await salon.save();
         await notifierSalonMisAJour(salon);
@@ -315,6 +315,63 @@ router.delete('/deleteSalon', authentifier, async (req, res) => {
         return res.status(500).json({ message: 'Erreur lors de la suppression du salon.' });
     }
 });
+
+router.post('/resetCartes', authentifier, async (req, res) => {
+    const { salonId } = req.body;
+    const role = req.user?.role?.toLowerCase();
+
+    // Seul un dealer a le droit de fermé un salon
+    if (role !== 'dealer' && role !== 'admin') {
+        return res.status(403).json({ message: "Accès refusé. Seul un dealer peut supprimer un salon." });
+    }
+
+    if (!salonId || !mongoose.Types.ObjectId.isValid(salonId)) {
+        return res.status(400).json({ message: 'salonId est obligatoire et doit être valide.' });
+    }
+
+    try {
+        const salon = await Salon.findById(salonId);
+
+        if (!salon) {
+            return res.status(404).json({ message: 'Salon non trouvé.' });
+        }
+
+        const estAdmin = role === 'admin';
+        const estCreateur = salon.created_by?.toString() === req.user.id.toString();
+
+        if (!estAdmin && !estCreateur) {
+            return res.status(403).json({ message: 'Vous devez être le créateur du salon pour reset les cartes' });
+        }
+
+        const cartesReset = await Salon.findByIdAndUpdate(
+            salonId,
+            {
+                $set: {
+                    status: "waiting",
+                    currentTurnSeat: -1,
+                    dealer_hand: [],
+                    "players.$[].hands": [],
+                    "players.$[].activeHand": 0,
+                    "players.$[].status": "waiting",
+                    "players.$[].pendingAction": null,
+                    "players.$[].isTurn": false,
+                    updated_at: new Date()
+                }
+            },
+            { new: true, runValidators: true }
+        );
+
+        await notifierSalonMisAJour(cartesReset);
+
+        return res.status(200).json({
+            message: 'Cartes réinitialisées.',
+            salon: cartesReset
+        });
+    } catch (error) {
+        console.error('ERREUR ROUTE RESETCARTES :', error);
+        return res.status(500).json({ message: 'Erreur lors du reset des cartes' });
+    }
+})
 
 module.exports = router;
 module.exports.estJoueurDuSalon = estJoueurDuSalon;

@@ -221,7 +221,16 @@ function notifierSalonFerme(salonId) {
  */
 function initialiserSocketServer(httpServer, { delaiRetourMs = 30_000, delaiMisesMs = 10_000 } = {}) {
 	io = new Server(httpServer, {
-		cors: { origin: "http://localhost:5173", methods: ["GET", "POST"] },
+		cors: {
+			origin: (origine, callback) => {
+				if (!origine || /^http:\/\/localhost:\d+$/.test(origine)) {
+					callback(null, true);
+					return;
+				}
+				callback(new Error("Origine non autorisée par Socket.IO"));
+			},
+			methods: ["GET", "POST"],
+		},
 		maxHttpBufferSize: 2e6, // images JPEG de la caméra
 	});
 
