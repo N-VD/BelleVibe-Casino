@@ -23,7 +23,7 @@ function erreur(message, status = 400) {
 /** Retourne les joueurs ayant misé dans l'ordre des sièges, celui de la caméra. */
 function joueursAvecMise(salon) {
     return [...salon.players]
-        .filter((player) => Number(player.bet) > 0)
+        .filter((player) => Number(player.bet) > 0 && !player.pendingBet)
         .sort((a, b) => a.seat_index - b.seat_index);
 }
 

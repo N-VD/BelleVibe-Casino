@@ -7,6 +7,8 @@ const Transaction = require('../models/transaction');
 const { notifierSalonFerme, notifierSalonMisAJour, notifierLobby } = require('../sockets/socketServer');
 const { appliquerActionJoueur } = require('../jeux/partieSalon');
 const { tenterReglementManche } = require('../jeux/reglementManche');
+const { annulerManche } = require('../jeux/annulerManche');
+const { annulerDebutManche } = require('../sockets/socketServer');
 //const { verifierTimeoutEtLimite } = require('./Fontion/timeOut');
 const router = express.Router();
 
@@ -315,13 +317,12 @@ router.delete('/deleteSalon', authentifier, async (req, res) => {
     }
 });
 
-router.post('/resetCartes', authentifier, async (req, res) => {
+router.post('/annulerManche', authentifier, async (req, res) => {
     const { salonId } = req.body;
     const role = req.user?.role?.toLowerCase();
 
-    // Seul un dealer a le droit de fermé un salon
     if (role !== 'dealer' && role !== 'admin') {
-        return res.status(403).json({ message: "Accès refusé. Seul un dealer peut supprimer un salon." });
+        return res.status(403).json({ message: "Accès refusé. Seul un dealer peut annuler une manche." });
     }
 
     if (!salonId || !mongoose.Types.ObjectId.isValid(salonId)) {
@@ -330,7 +331,6 @@ router.post('/resetCartes', authentifier, async (req, res) => {
 
     try {
         const salon = await Salon.findById(salonId);
-
         if (!salon) {
             return res.status(404).json({ message: 'Salon non trouvé.' });
         }
@@ -339,36 +339,27 @@ router.post('/resetCartes', authentifier, async (req, res) => {
         const estCreateur = salon.created_by?.toString() === req.user.id.toString();
 
         if (!estAdmin && !estCreateur) {
-            return res.status(403).json({ message: 'Vous devez être le créateur du salon pour reset les cartes' });
+            return res.status(403).json({ message: 'Vous devez être le créateur du salon pour annuler une manche.' });
         }
 
-        const cartesReset = await Salon.findByIdAndUpdate(
-            salonId,
-            {
-                $set: {
-                    status: "waiting",
-                    currentTurnSeat: -1,
-                    dealer_hand: [],
-                    "players.$[].hands": [],
-                    "players.$[].activeHand": 0,
-                    "players.$[].status": "waiting",
-                    "players.$[].pendingAction": null,
-                    "players.$[].isTurn": false,
-                    updated_at: new Date()
-                }
-            },
-            { new: true, runValidators: true }
-        );
-
-        await notifierSalonMisAJour(cartesReset);
+        const salonAnnule = await annulerManche(salonId);
+        annulerDebutManche(salonId);
+        try {
+            await notifierSalonMisAJour(salonAnnule);
+        } catch (erreurDiffusion) {
+            console.error('Échec de diffusion de l’annulation blackjack :', erreurDiffusion);
+        }
 
         return res.status(200).json({
-            message: 'Cartes réinitialisées.',
-            salon: cartesReset
+            message: 'Manche annulée, les mises ont été remboursées.',
+            salon: salonAnnule
         });
     } catch (error) {
-        console.error('ERREUR ROUTE RESETCARTES :', error);
-        return res.status(500).json({ message: 'Erreur lors du reset des cartes' });
+        if (error.statusCode) {
+            return res.status(error.statusCode).json({ message: error.message });
+        }
+        console.error('ERREUR ROUTE ANNULERMANCHE :', error);
+        return res.status(500).json({ message: 'Erreur lors de l’annulation de la manche.' });
     }
 })
 

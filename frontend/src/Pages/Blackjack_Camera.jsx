@@ -117,42 +117,17 @@ function CartesDetectees({ cartes }) {
 	);
 }
 
-async function resetCartes(salonId, setSalon) {
-	const token = localStorage.getItem("token");
-	if (!token) return;
-
-	try {
-		const response = await fetch(`${API_URL}/resetCartes`, {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				Authorization: `Bearer ${token}`,
-			},
-			body: JSON.stringify({ salonId }),
-		});
-		const donnees = await response.json();
-
-		if (!response.ok) {
-			throw new Error(donnees.message || "Impossible de reset les cartes.");
-		}
-
-		if (donnees.salon) {
-			setSalon(donnees.salon);
-		}
-	} catch (erreur) {
-		console.error(erreur.message);
-	}
-}
-
-function TableauPartie({ salon, idCompte, compact = false, onReset, estCroupier = false, titreStatut }) {
+function TableauPartie({ salon, idCompte, compact = false, onCancel, estCroupier = false, titreStatut, chargement = false }) {
 	const joueurs = [...(salon?.players ?? [])].sort((a, b) => a.seat_index - b.seat_index);
 
 	return (
 		<section aria-label="État de la manche">
 			<div className="bj-partie-entete">
-				<h2 className={`title ${compact ? "is-5" : "is-4"}`}>{titreStatut ?? "État de la manche indisponible"}</h2>
-				{estCroupier && (
-					<button className="button mb-2" onClick={onReset}>Reset les cartes</button>
+				<h2 className={`mb-2 title ${compact ? "is-5" : "is-4"}`}>{titreStatut ?? "État de la manche indisponible"}</h2>
+				{estCroupier && ["waiting", "playing"].includes(salon?.status) && (
+					<button className="button mb-2" onClick={onCancel} disabled={chargement}>
+						Annuler la manche
+					</button>
 				)}
 			</div>
 
@@ -244,6 +219,7 @@ function BlackjackCamera() {
 
 	const mancheFinie = salon?.status === "finished";
 	const aToken = Boolean(localStorage.getItem("token"));
+	const miseMoi = salon?.players?.find((player) => String(player.id_compte) === String(lireUtilisateur()?.id))?.bet;
 
 	useEffect(() => {
 		socket.connect(); // reconnecte le même socket si le composant est remonté (StrictMode)
@@ -305,7 +281,7 @@ function BlackjackCamera() {
 			annule = true;
 			controleur.abort();
 		};
-	}, [role, salonId, mancheFinie]); // recharge le solde après la fin d'une manche
+	}, [role, salonId, mancheFinie, miseMoi]); // recharge le solde après la fin ou l'annulation d'une manche
 
 	useEffect(() => {
 		if (salon?.status !== "waiting" || !salon?.debut_manche) return undefined;
@@ -358,6 +334,32 @@ function BlackjackCamera() {
 		setChargement(false);
 		if (reponse?.error) return setMessage(reponse.error);
 		navigate("/", { replace: true, state: { message: "Ce salon a été fermé." } });
+	}
+
+	async function annulerManche() {
+		if (!window.confirm("Annuler la manche ? Toutes les mises seront remboursées.")) return;
+		const token = localStorage.getItem("token");
+		if (!token) return setMessage("Vous devez être connecté pour annuler la manche.");
+
+		setChargement(true);
+		try {
+			const response = await fetch(`${API_URL}/annulerManche`, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					Authorization: `Bearer ${token}`,
+				},
+				body: JSON.stringify({ salonId }),
+			});
+			const donnees = await response.json();
+			if (!response.ok) throw new Error(donnees.message || "Impossible d’annuler la manche.");
+			if (donnees.salon) setSalon(donnees.salon);
+			setMessage(donnees.message || "");
+		} catch (erreur) {
+			setMessage(erreur.message || "Impossible d’annuler la manche.");
+		} finally {
+			setChargement(false);
+		}
 	}
 
 	async function miser(evenement) {
@@ -450,7 +452,7 @@ function BlackjackCamera() {
 
 								<div className="bj-live-layout" role="group" aria-label="Caméra et état de la manche">
 									<aside className="bj-live-state">
-										<TableauPartie salon={salon} idCompte={lireUtilisateur()?.id} compact onReset={() => resetCartes(salonId, setSalon)} estCroupier={role === "dealer"} titreStatut={titreStatut} />
+										<TableauPartie salon={salon} idCompte={lireUtilisateur()?.id} compact onCancel={annulerManche} estCroupier={role === "dealer"} titreStatut={titreStatut} chargement={chargement} />
 									</aside>
 									<div className="bj-camera-zone">
 										<div className="bj-camera">
@@ -622,9 +624,10 @@ function BlackjackCamera() {
 							<TableauPartie
 								salon={salon}
 								idCompte={null}
-								onReset={() => resetCartes(salonId, setSalon)}
+								onCancel={annulerManche}
 								estCroupier={role === "dealer"}
 								titreStatut={titreStatut}
+								chargement={chargement}
 							/>
 						</div>
 					</div>
