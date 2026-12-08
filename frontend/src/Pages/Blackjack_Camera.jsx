@@ -244,7 +244,6 @@ function BlackjackCamera() {
 	// Couleur de la table filmée : le service Python ne détecte pas les cartes de la même façon sur une table crème
 	const [typeTable, setTypeTable] = useState("fonce");
 	const typeTableRef = useRef(typeTable); // lu à chaque image, sans redémarrer la caméra
-	const [joueursEnLigne, setJoueursEnLigne] = useState([]);
 	const [maintenant, setMaintenant] = useState(Date.now);
 
 	const mancheFinie = salon?.status === "finished";
