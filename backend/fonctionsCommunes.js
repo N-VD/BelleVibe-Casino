@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken')
-const jwt_mdp = "Belle_Vibe_Casino2026"
+// Secret du .env d'abord, sinon celui par défaut
+const jwt_mdp = process.env.JWT_SECRET || "Belle_Vibe_Casino2026"
 const Compte = require('./models/compte');
 
  const authentifier = async (req, res, next) => {

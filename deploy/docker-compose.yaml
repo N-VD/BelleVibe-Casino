@@ -1,0 +1,59 @@
+# Prod : seul le frontend est joint par Nginx Proxy Manager (réseau "proxy").
+# Le serveur Vite redirige /api et /socket.io vers le backend : aucun port publié.
+services:
+  db:
+    image: mongo:7
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${DB_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${DB_PASSWORD}
+      MONGO_INITDB_DATABASE: ${DB_NAME}
+    volumes:
+      - db_data:/data/db
+      - db_config:/data/configdb
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    image: ghcr.io/n-vd/bellevibe-casino-backend:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      MONGO_URI: mongodb://${DB_USER}:${DB_PASSWORD}@db:27017/${DB_NAME}?authSource=admin
+      FRONTEND_URL: https://${HOTE_PUBLIC}
+      GITHUB_REDIRECT_URI: https://${HOTE_PUBLIC}/auth/github/callback
+
+  detection:
+    image: ghcr.io/n-vd/bellevibe-casino-detection:latest
+    restart: unless-stopped
+    depends_on:
+      - backend
+    env_file: .env
+    environment:
+      BACKEND_URL: http://backend:3000
+
+  frontend:
+    image: ghcr.io/n-vd/bellevibe-casino-frontend:latest
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      BACKEND_URL: http://backend:3000
+      HOTE_PUBLIC: ${HOTE_PUBLIC}
+    networks:
+      - default
+      - proxy
+
+networks:
+  proxy:
+    external: true # réseau de Nginx Proxy Manager : mettre son vrai nom s'il diffère
+
+volumes:
+  db_data:
+  db_config:

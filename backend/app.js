@@ -1,10 +1,10 @@
 const fs = require('fs');
 const path = require('path');
+// Avant les autres require : fonctionsCommunes lit JWT_SECRET au chargement
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 const http = require('http'); // 1. IMPORTANT : Ne pas oublier d'importer http
 const { initialiserSocketServer } = require('./sockets/socketServer');
 
-
-require('dotenv').config({ path: path.join(__dirname, '.env') });
 const express = require('express');
 const app = express();
 const server = http.createServer(app); // 2. Création du serveur HTTP partagé

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { API_URL } from "./reglesBlackjack/constantes.js";
 
 // Mêmes règles que le backend (validerMotDePasse)
 const REGLES_MOT_DE_PASSE = [
@@ -45,7 +46,7 @@ function Register({ setIsLoggedIn }) {
 		}
 
 		try {
-			const res = await fetch("http://localhost:3000/register", {
+			const res = await fetch(`${API_URL}/register`, {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({ nom, password, date_naissance: dateNaissance, email }),

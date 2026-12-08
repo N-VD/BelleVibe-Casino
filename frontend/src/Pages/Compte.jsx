@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { notifierSoldeMisAJour } from "../services/solde.js";
-const API_URL = "http://localhost:3000";
+import { API_URL } from "./reglesBlackjack/constantes.js";
 
 export default function Compte({ setSoldeGlobal, setIsLoggedIn }) {
   const navigate = useNavigate();

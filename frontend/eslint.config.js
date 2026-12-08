@@ -27,4 +27,9 @@ export default defineConfig([
       'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
     },
   },
+  {
+    // La config Vite tourne dans Node, pas dans le navigateur
+    files: ['vite.config.js'],
+    languageOptions: { globals: globals.node },
+  },
 ])

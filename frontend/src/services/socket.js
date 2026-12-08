@@ -1,8 +1,6 @@
 import { io } from "socket.io-client";
 
-// URL de ton backend Socket.io
-const SOCKET_URL = "http://localhost:3000";
-
+// Pas d'URL : même origine que la page, le serveur Vite redirige /socket.io vers le backend
 let socket = null;
 
 /**
@@ -10,7 +8,7 @@ let socket = null;
  */
 export function connecterSocket() {
     if (!socket) {
-        socket = io(SOCKET_URL, {
+        socket = io({
             autoConnect: true,
             // Lu à chaque (re)connexion : le serveur en déduit le rôle (pas de token = spectateur invité)
             auth: (envoyer) => envoyer({ token: localStorage.getItem("token") }),
@@ -20,7 +18,7 @@ export function connecterSocket() {
 }
 
 export function creerSocketApercu() {
-	return io(SOCKET_URL, {
+	return io({
 		autoConnect: false,
 		forceNew: true,
 	});
