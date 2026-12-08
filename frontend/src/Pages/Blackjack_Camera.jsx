@@ -20,10 +20,11 @@ function messageErreurCamera(erreur) {
 }
 
 /**
- * Entrées : actif (ce client filme), socket, ref du <video> d'aperçu et setter du statut; sortie : aucune.
- * Filme la webcam du dealer et envoie une image JPEG au backend FPS_ENVOI fois par seconde.
+ * Entrées : actif (ce client filme), socket, ref du <video> d'aperçu, setter du statut et ref du type de table
+ * ("fonce" ou "creme"); sortie : aucune.
+ * Filme la webcam du dealer et envoie une image JPEG au backend FPS_ENVOI fois par seconde, avec le type de table.
  */
-function useCaptureCamera(actif, socket, videoRef, setStatut) {
+function useCaptureCamera(actif, socket, videoRef, setStatut, typeTableRef) {
 	useEffect(() => {
 		if (!actif || !socket) return undefined;
 		// getUserMedia n'existe que sur localhost ou en HTTPS
@@ -56,7 +57,7 @@ function useCaptureCamera(actif, socket, videoRef, setStatut) {
 					enCours = true;
 					canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
 					canvas.toBlob(async (blob) => {
-						if (blob && !annule) socket.emit("frame", await blob.arrayBuffer());
+						if (blob && !annule) socket.emit("frame", { image: await blob.arrayBuffer(), table: typeTableRef.current });
 						enCours = false;
 					}, "image/jpeg", QUALITE_JPEG);
 				}, 1000 / FPS_ENVOI);
@@ -70,7 +71,7 @@ function useCaptureCamera(actif, socket, videoRef, setStatut) {
 			window.clearInterval(minuterie);
 			flux?.getTracks().forEach((piste) => piste.stop()); // éteint la webcam (et sa lumière)
 		};
-	}, [actif, socket, videoRef, setStatut]);
+	}, [actif, socket, videoRef, setStatut, typeTableRef]);
 }
 
 function texteStatutManche(statut) {
@@ -240,6 +241,9 @@ function BlackjackCamera() {
 		: "État de la manche indisponible";
 	const revisionSolde = useRef(0);
 	const videoRef = useRef(null);
+	// Couleur de la table filmée : le service Python ne détecte pas les cartes de la même façon sur une table crème
+	const [typeTable, setTypeTable] = useState("fonce");
+	const typeTableRef = useRef(typeTable); // lu à chaque image, sans redémarrer la caméra
 	const [maintenant, setMaintenant] = useState(Date.now);
 
 	const mancheFinie = salon?.status === "finished";
@@ -407,7 +411,13 @@ function BlackjackCamera() {
 		}
 	}
 
-	useCaptureCamera(filme, socket, videoRef, setStatutCamera);
+	/** Entrée : "fonce" ou "creme"; sortie : aucune. Les prochaines images partent avec ce type de table. */
+	function choisirTypeTable(type) {
+		typeTableRef.current = type;
+		setTypeTable(type);
+	}
+
+	useCaptureCamera(filme, socket, videoRef, setStatutCamera, typeTableRef);
 	const { image } = useImagesRecues(role !== null && !filme, socket); // en attendant le rôle : rien
 
 	// Simple compte à rebours pour le message d'erreur
@@ -599,6 +609,16 @@ function BlackjackCamera() {
 								>
 									<span>Fermer le salon</span>
 								</button>
+								<div className="field has-addons has-addons-centered mt-3">
+									<div className="control">
+										<button className={`button is-small ${typeTable === "fonce" ? "is-dark is-selected" : ""}`}
+											onClick={() => choisirTypeTable("fonce")}>Fond foncé</button>
+									</div>
+									<div className="control">
+										<button className={`button is-small ${typeTable === "creme" ? "is-warning is-selected" : ""}`}
+											onClick={() => choisirTypeTable("creme")}>Table crème</button>
+									</div>
+								</div>
 							</div>
 							<div className="bj-zone bj-zone-croupier-cam">
 								<div className="bj-camera-croupier">

@@ -10,6 +10,9 @@ Variables d'environnement :
   BACKEND_URL    URL du backend Socket.IO (defaut: http://localhost:3000)
   CLE_DETECTION  cle partagee avec le backend (obligatoire)
 
+Recoit : frame {salonId, image, table}
+  table : "creme" (table creme) ou "fonce" (fond fonce), choisi par le dealer
+
 Envoie : cartes {salonId, mains: {croupier, joueurs}}
   croupier : main de la zone du haut (ou None)
   joueurs  : mains de la zone du bas, de la vraie gauche du dealer
@@ -73,7 +76,7 @@ class Service:
         charger_config_coin()
         self.templates = charger_templates()
         self.sio = socketio.Client()
-        self.dernieres = {}      # salonId -> JPEG (bytes) pas encore analyse
+        self.dernieres = {}      # salonId -> (JPEG (bytes), table creme ?) pas encore analyse
         self.suivis = {}         # salonId -> SuiviCartes (historique des cartes)
         self.envoyes = {}        # salonId -> cartes du dernier envoi (signature_cartes), pour ne pas renvoyer les memes
         self.vus = {}            # salonId -> heure de la derniere image
@@ -88,16 +91,17 @@ class Service:
         salon_id, image = donnees.get("salonId"), donnees.get("image")
         if not salon_id or not isinstance(image, bytes):
             return
+        creme = donnees.get("table") == "creme"
         with self.verrou:
-            self.dernieres[salon_id] = image
+            self.dernieres[salon_id] = (image, creme)
         self.nouvelle.set()
 
-    def analyser(self, salon_id, jpeg):
+    def analyser(self, salon_id, jpeg, creme):
         frame = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
         if frame is None:
             return
         suivi = self.suivis.setdefault(salon_id, SuiviCartes())
-        _, groupes, _ = traiter_image(frame, suivi, self.templates)
+        _, groupes, _ = traiter_image(frame, suivi, self.templates, creme=creme)
         mains = separer_zones(groupes, frame.shape[0])
 
         signature = signature_cartes(mains)
@@ -121,12 +125,12 @@ class Service:
             self.nouvelle.clear()
             with self.verrou:
                 a_traiter, self.dernieres = self.dernieres, {}
-            for salon_id, jpeg in a_traiter.items():
+            for salon_id, (jpeg, creme) in a_traiter.items():
                 if salon_id not in self.vus:
                     print(f"[{salon_id}] Premiere image recue")
                 self.vus[salon_id] = time.time()
                 try:
-                    self.analyser(salon_id, jpeg)
+                    self.analyser(salon_id, jpeg, creme)
                 except Exception as err:  # une image bizarre ne doit pas arreter le service
                     print(f"Erreur d'analyse (salon {salon_id}) : {err}")
             self.oublier_inactifs()

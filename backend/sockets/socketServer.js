@@ -472,12 +472,18 @@ function initialiserSocketServer(httpServer, { delaiRetourMs = 30_000, delaiMise
 			}
 		});
 
-		// Image JPEG de la caméra, envoyée seulement par le dealer du salon
-		socket.on("frame", (image) => {
+		// Image JPEG de la caméra, envoyée seulement par le dealer du salon, avec le type de table
+		// ("creme" ou "fonce") : le service Python ne détecte pas les cartes de la même façon
+		socket.on("frame", (donnees) => {
+			const { image, table } = donnees ?? {}; // null ne prend pas la valeur par défaut d'une déstructuration
 			const { salonId, role } = socket.data;
 			if (!salonId || role !== "dealer" || !Buffer.isBuffer(image)) return;
 			socket.to(salonId).volatile.emit("frame", image); // joueurs / spectateurs
-			io.to("detection").volatile.emit("frame", { salonId, image }); // service Python
+			io.to("detection").volatile.emit("frame", { // service Python
+				salonId,
+				image,
+				table: table === "creme" ? "creme" : "fonce",
+			});
 		});
 
 		// Joueur parti sans prévenir (onglet fermé, réseau, rafraîchissement) : il a delaiRetourMs pour revenir,
