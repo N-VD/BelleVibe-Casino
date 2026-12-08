@@ -63,3 +63,8 @@ jobs:
             -t ghcr.io/$OWNER/bellevibe-casino-frontend:latest \
             -t ghcr.io/$OWNER/bellevibe-casino-frontend:$SHA frontend
           docker push --all-tags ghcr.io/$OWNER/bellevibe-casino-frontend
+
+          docker build -f "Reconnaissance des cartes/Dockerfile" \
+            -t ghcr.io/$OWNER/bellevibe-casino-detection:latest \
+            -t ghcr.io/$OWNER/bellevibe-casino-detection:$SHA "Reconnaissance des cartes"
+          docker push --all-tags ghcr.io/$OWNER/bellevibe-casino-detection
