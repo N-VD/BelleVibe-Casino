@@ -232,7 +232,8 @@ function initialiserSocketServer(httpServer, { delaiRetourMs = 30_000, delaiMise
 	io = new Server(httpServer, {
 		cors: {
 			origin: (origine, callback) => {
-				if (!origine || /^http:\/\/localhost:\d+$/.test(origine)) {
+				// FRONTEND_URL : adresse publique en prod (ex. https://casino.exemple.com)
+				if (!origine || /^http:\/\/localhost:\d+$/.test(origine) || origine === process.env.FRONTEND_URL) {
 					callback(null, true);
 					return;
 				}

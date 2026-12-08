@@ -105,7 +105,7 @@ test.each([
 	await waitFor(() => {
 		const requeteAction = fetchMock.mock.calls.find(([, options]) => options?.method === "PATCH");
 		expect(requeteAction).toBeDefined();
-		expect(requeteAction[0]).toBe("http://localhost:3000/gameStatus");
+		expect(requeteAction[0]).toBe("/api/gameStatus");
 		expect(JSON.parse(requeteAction[1].body)).toEqual({ salonId: "salon-test", action });
 	});
 	expect(screen.queryByRole("button", { name: /séparer|split/i })).not.toBeInTheDocument();
