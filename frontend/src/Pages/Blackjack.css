@@ -652,3 +652,14 @@
 .bj-partie-entete + .bj-main-croupier {
 	margin-top: 0;
 }
+
+.bj-croupier-page,
+.bj-croupier-page .bj-joueurs-cartes,
+.bj-croupier-page .bj-main-live {
+	color: #fff;
+}
+
+.bj-croupier-page .title,
+.bj-croupier-page .subtitle {
+	color: #fff;
+}
