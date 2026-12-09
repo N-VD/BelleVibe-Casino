@@ -9,6 +9,7 @@ const playerInSalonSchema = new mongoose.Schema({
   resultats: { type: Array, default: [] },
   activeHand: { type: Number, default: 0 },
   bet: { type: Number, default: 0 },
+  pendingBet: { type: Boolean, default: false },
   status: { type: String, default: 'waiting' }, // waiting, playing, stand, bust, blackjack, finished
   pendingAction: { type: String, default: null },
   isTurn: { type: Boolean, default: false }

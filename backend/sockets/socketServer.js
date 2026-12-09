@@ -165,6 +165,11 @@ function annulerDepart(salonId, compteId) {
 	retraitsEnAttente.delete(cle);
 }
 
+function annulerDebutManche(salonId) {
+	clearTimeout(debutsManche.get(String(salonId))?.minuterie);
+	debutsManche.delete(String(salonId));
+}
+
 /** Entrées : salon et délai (ms); lance la minuterie qui démarre la manche. */
 function planifierDebut(salonId, delai) {
 	const minuterie = setTimeout(() => {
@@ -178,7 +183,12 @@ function planifierDebut(salonId, delai) {
 async function demarrerManche(salonId) {
 	const demarre =
 		await Salon.findOneAndUpdate(
-			{ _id: salonId, status: "waiting", "players.bet": { $gt: 0 } },
+			{
+				_id: salonId,
+				status: "waiting",
+				"players.bet": { $gt: 0 },
+				players: { $not: { $elemMatch: { pendingBet: true } } },
+			},
 			{
 				$set: {
 					status: "playing",
@@ -344,6 +354,7 @@ function initialiserSocketServer(httpServer, { delaiRetourMs = 30_000, delaiMise
 							"players.$[].resultats": [],
 							"players.$[].activeHand": 0,
 							"players.$[].bet": 0,
+							"players.$[].pendingBet": false,
 							"players.$[].status": "waiting",
 							"players.$[].pendingAction": null,
 							"players.$[].isTurn": false,
@@ -359,7 +370,7 @@ function initialiserSocketServer(httpServer, { delaiRetourMs = 30_000, delaiMise
 						status: "waiting",
 						players: { $elemMatch: { id_compte: user.id, bet: 0 } },
 					},
-					{ $set: { "players.$.bet": montant, updated_at: new Date() } },
+					{ $set: { "players.$.bet": montant, "players.$.pendingBet": true, updated_at: new Date() } },
 				);
 				if (reserve.modifiedCount === 0)
 					return repondre({ error: "Mise impossible (manche en cours ou déjà misé)." });
@@ -381,8 +392,18 @@ function initialiserSocketServer(httpServer, { delaiRetourMs = 30_000, delaiMise
 					desc: "Mise blackjack en salon",
 					montant: -montant,
 				});
-				// Première mise de la manche : has puis set sans await entre les deux, donc une seule minuterie même si deux joueurs misent en même temps
+				// Le verrou empêche une annulation pendant cette mise; son timer doit donc déjà exister.
 				if (!debutsManche.has(salonId)) planifierDebut(salonId, delaiMisesMs);
+				const miseConfirmee = await Salon.updateOne(
+					{
+						_id: salonId,
+						status: "waiting",
+						players: { $elemMatch: { id_compte: user.id, bet: montant, pendingBet: true } },
+					},
+					{ $set: { "players.$.pendingBet": false, updated_at: new Date() } },
+				);
+				if (miseConfirmee.modifiedCount === 0)
+					throw new Error("La mise n’a pas pu être confirmée.");
 
 				const salon = await Salon.findById(salonId);
 				if (salon) {
@@ -419,8 +440,12 @@ function initialiserSocketServer(httpServer, { delaiRetourMs = 30_000, delaiMise
 				try {
 					await Salon.updateOne(
 						{ _id: salonId, status: "waiting", "players.id_compte": user.id },
-						{ $set: { "players.$.bet": 0, updated_at: new Date() } },
+						{ $set: { "players.$.bet": 0, "players.$.pendingBet": false, updated_at: new Date() } },
 					);
+					const salon = await Salon.findById(salonId);
+					if (!salon?.players.some((player) => Number(player.bet) > 0 && !player.pendingBet)) {
+						annulerDebutManche(salonId);
+					}
 				} catch (erreurReservation) {
 					console.error("Échec de la libération de la mise blackjack :", erreurReservation);
 				}
@@ -523,4 +548,5 @@ module.exports = {
 	notifierLobby,
 	retirerJoueur,
 	annulerDepart,
+	annulerDebutManche,
 };
