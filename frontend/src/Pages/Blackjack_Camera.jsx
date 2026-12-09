@@ -124,7 +124,7 @@ function TableauPartie({ salon, idCompte, compact = false, onCancel, estCroupier
 	return (
 		<section aria-label="État de la manche">
 			<div className="bj-partie-entete">
-				<h2 className={`mb-2 title ${compact ? "is-5" : "is-4"}`}>{titreStatut ?? "État de la manche indisponible"}</h2>
+				<h2 className={`mb-2 title ${compact ? "is-5" : "is-4"} has-text-white`}>{titreStatut ?? "État de la manche indisponible"}</h2>
 				{estCroupier && ["waiting", "playing"].includes(salon?.status) && (
 					<button className="button mb-2" onClick={onCancel} disabled={chargement}>
 						Annuler la manche
