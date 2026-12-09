@@ -2,6 +2,10 @@
 
 BelleVibe Casino est une plateforme de casino en ligne entièrement dédiée au blackjack, offrant une expérience immersive avec des croupiers en direct diffusés par vidéo. Les joueurs misent en temps réel pendant que le croupier distribue les cartes en direct, créant une atmosphère de casino authentique. La plateforme intègre également un salon de discussion en direct permettant aux joueurs d'échanger entre eux et avec le croupier, ainsi qu'un historique détaillé des gains et des pertes pour chaque session de jeu.
 
+## Site en ligne:
+
+[casino.magnetica.ca](https://casino.magnetica.ca)
+
 ## Équipe:
 
 Raphaël, Jérôme, Daniel, Kerian, Andy
