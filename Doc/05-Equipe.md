@@ -81,3 +81,14 @@ Structure
 | Andy | Il s'est occupé de pouvoir visionner les parties en tant qu'invité ou en mode spectateur |
 | Daniel | Il a implémenté les websockets pour les parties et a fait en sorte de bloquer toutes attaques d'injection SQL et XSS |
 | Kerian | Il a réglé comment les transactions étaient caluclées lors de la partie, de plus que de faire un petit clean up des fichiers |
+
+
+## Contribution individuelle (Sprint 3)
+[Contribution](https://github.com/N-VD/Projet-3/issues?q=is%3Aissue+state%3Aclosed)
+| **Développeur** | **Description** |
+|:---|:---|
+| Jérome | Il s'est occupé de faire le déploiement sur son homelab chez lui, implémenter l'IA complête dans le projet et de pouvoir miser sur une main |
+| Raphaël | Il s'est occupé de faire toute la vue du croupier de faire en sorte qu'il puisse voir les cartes des joueurs et leur actions |
+| Daniel | Il a ajouté un fonctionnalité de ban temporaire du compte, pouvoir passer de specateur à joueur ainsi que de retirer le montant total du solde |
+| Daniel | Il s'est occupé d'ajouter un live-chat pour que les joueurs puissent communiqué ainsi que des websockets dans le salon pour un rafraichissement en temps réel |
+| Kerian | Il a réglé l'implémentation des websockets et du jeu en général avec la nouvelle ia ainsi que de pouvoir supprimer son compte pour de bon |

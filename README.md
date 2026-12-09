@@ -9,12 +9,13 @@ Raphaël, Jérôme, Daniel, Kerian, Andy
 ## Créer le fichier d'environnement
 
 ```bash
-DB_USER=admin
-DB_PASSWORD=bellevibe_casino
-DB_NAME=myapp
+DB_USER="admin"
+DB_PASSWORD="bellevibe_casino"
+DB_NAME="myapp"
 
-GITHUB_CLIENT_ID=Ov23liBGIMJCBKO9QRpr
-GITHUB_CLIENT_SECRET=a570d5da40f06412149630e3e1b2070b431c81a2
+GITHUB_CLIENT_ID="Ov23liBGIMJCBKO9QRpr"
+GITHUB_CLIENT_SECRET="841528215a85ca7950b77dcce321b2781ac2621f"
+
 CLE_DETECTION=480de728e44dcc669aaf7457486ad3eb
 ```
 
@@ -55,15 +56,6 @@ Cette commande construit le client puis exécute les tests du serveur.
 - **Cartes réelles détectées** : le croupier ouvre le salon et filme la table. Le service de reconnaissance transmet les cartes détectées au serveur, qui maintient l'état de la manche et le diffuse en temps réel.
 - **Actions du joueur** : tirer, rester et doubler sont envoyés au serveur par HTTP. Tirer et doubler attendent que la carte correspondante soit physiquement distribuée et reconnue par la caméra. Le croupier doit retourner ses cartes devant la caméra pour permettre le règlement.
 - **Règles** : le serveur valide les tours, les mises et les gains. Le split n'est pas pris en charge. Après le règlement, miser de nouveau démarre la manche suivante.
-
-### Ce qu'on peut tester
-
-- **Connexion / Créer un compte** : en arrivant sur l'application, une fenêtre propose de se connecter, de créer un compte ou de continuer en tant qu'invité. La connexion avec GitHub est aussi disponible. En mode invité, le bouton de connexion reste accessible dans la barre de navigation.
-- **Créer un salon (dealer)** : avec un compte croupier, créer un salon, autoriser l'accès à la caméra et filmer les cartes distribuées. Le croupier peut aussi fermer son salon.
-- **Rejoindre un salon et jouer (player)** : avec un compte joueur, rejoindre un siège (6 places au maximum), miser, puis choisir tirer, rester ou doubler à son tour. Les cartes et résultats s'affichent dans l'état de la table.
-- **Manche suivante** : après le règlement, miser à nouveau pour participer à la prochaine manche.
-- **Temps réel** : les mises, les cartes détectées et les états des tours sont diffusés par Socket.io. En ouvrant deux navigateurs avec des comptes différents, chaque client voit la table se mettre à jour.
-- **Mode spectateur** : les invités peuvent regarder un salon sans jouer; les cartes affichées sont celles détectées sur la table physique.
 
 ## Liens utiles
 

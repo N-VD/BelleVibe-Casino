@@ -38,7 +38,6 @@
 - **Récits abandonnés :** récit 19 (Voir les cartes distribuées, 8 points) : la fonctionnalité est implémentée, mais incomplète. Il est reporté au sprint 2.
 - **Pourquoi :** Puisque la création de l'IA python pour la détection des cartes était une technologie inconnue, nous avons sous-estimé l'amplitude du récit. Notre capacité était mal estimée. Le sprint 2 sera planifié avec la vélocité de 44, en y reportant le récit 19 et en retirant les récits déjà livrés.
 
-
 # Sprint 2
 
 ## Planification (bloc du 19 octobre)
@@ -47,18 +46,17 @@
 
 ### Récits engagés
 
-| #  | Récit                         | Épique      | Points | Priorité | Ordre d'abandon |
-| -- | ------------------------------ | ------------ | ------ | --------- | --------------- |
-| 18 | Modification de mot de passe      | Comptes      | 2      | Must      | 7 (dernier)     |
-| 20 | Changer de nom d'utilisateur      | Comptes      | 2      | Must      | 6               |
-| 23 | Historique des transactions      | Portefeuille      | 2      | Must      | 4               |
-| 88 | Début des websockets | Autre    | 8      | Must      | 8               |
-| 103| Protection contre XSS et injection SQL  | Autre       | 3      | Must      | 5               |
-| 38 | Voir les cartes distribuées          | Blackjack | 8 | Must | ? |
-| 106| Implémentation OAuth2 Github         | Autre | 3 | Must | ? |
-| 32 | Passer de spectateur a joueur | Salon | 5 | Must | ? |
-| 92 | Double et fix règles split | Blackjack | 3 | Must | ? |
-
+| #   | Récit                                 | Épique      | Points | Priorité | Ordre d'abandon |
+| --- | -------------------------------------- | ------------ | ------ | --------- | --------------- |
+| 18  | Modification de mot de passe           | Comptes      | 2      | Must      | 7 (dernier)     |
+| 20  | Changer de nom d'utilisateur           | Comptes      | 2      | Must      | 6               |
+| 23  | Historique des transactions            | Portefeuille | 2      | Must      | 4               |
+| 88  | Début des websockets                  | Autre        | 8      | Must      | 8               |
+| 103 | Protection contre XSS et injection SQL | Autre        | 3      | Must      | 5               |
+| 38  | Voir les cartes distribuées           | Blackjack    | 8      | Must      | ?               |
+| 106 | Implémentation OAuth2 Github          | Autre        | 3      | Must      | ?               |
+| 32  | Passer de spectateur a joueur          | Salon        | 5      | Must      | ?               |
+| 92  | Double et fix règles split            | Blackjack    | 3      | Must      | ?               |
 
 **Total engagé :** 36 points
 **Responsable de la mêlée :** Jérôme Hudon
@@ -68,9 +66,38 @@
 ## Bilan (remise du 30 octobre)
 
 - **Points engagés :** 36 (récits 1, 2, 3, 9, 19, 21 et 22).
-- **Points livrés :** 28, les récits 18,20,23,38,88,103,106 ont été complétés pour la saome de 28 points, et les récits 32 et 92 n'ont pas été complétés, donc 0 points sont alloués. 
+- **Points livrés :** 28, les récits 18,20,23,38,88,103,106 ont été complétés pour la saome de 28 points, et les récits 32 et 92 n'ont pas été complétés, donc 0 points sont alloués.
 - **Vélocité réelle :** 30 points.
 - **Récits abandonnés :** récit 32 (Passer de spectateur à joueur, 5 points) : la fonctionnalité est implémentée, mais incomplète. Il est reporté au sprint 3.
-    récit 92 (Double et fix règles split, 3 points) : Le split est finalisé, mais la fonction de double n'est pas terminée. 
-  
+  récit 92 (Double et fix règles split, 3 points) : Le split est finalisé, mais la fonction de double n'est pas terminée.
 - **Pourquoi :** Puisque la création de l'IA python pour la détection des cartes était une technologie inconnue, nous avons sous-estimé l'amplitude du récit. Notre capacité était mal estimée. Le sprint 2 sera planifié avec la vélocité de 44, en y reportant le récit 19 et en retirant les récits déjà livrés.
+
+# Sprint 3
+
+## Planification (bloc du 4 novembre)
+
+**Objectif du sprint :** Implémentation de l'IA dans le moteur de jeu et finalisation du projet
+
+### Récits engagés
+
+| #      | Récit                         | Épique   | Points | Priorité | Ordre d'abandon |
+| ------ | ------------------------------ | --------- | ------ | --------- | --------------- |
+| 111    | Voir la caméra du dealer      | Blackjack | 5      | Must      | 7 (dernier)     |
+| 87     | Implémentation IA dans projet | Blackjack | 8      | Must      | 6               |
+| 117    | Refaire Miser websockets       | Blackjack | 2      | Must      | 4               |
+| 89-90  | Salon de discussion            | Blackjack | 5      | Must      | 8               |
+| 92     | Fix règles Double             | Blackjack | 2      | Must      | 5               |
+| 32-128 | Passer de specateur à joueur  | Salon     | 3      | Must      | ?               |
+| 118    | Finalisation websockets        | Blackjack | 5      | Must      | ?               |
+| 119    | SocketIO dans les salons       | Salon     | 5      | Could     | ?               |
+
+**Total engagé :** 36 points
+**Responsable de la mêlée :** Jérôme Hudon
+
+## Bilan (remise du 9 décembre)
+
+- **Points engagés :** 35 (récits 111, 87, 117, 89-90, 92, 32-128, 118, 119).
+- **Points livrés :** Nous avons livrés 39 points. Les récits 111, 87, 117, 89-90, 92, 32-128, 118, 119 ont été complétés pour la saome de 35 points, et en cours de route nous avons ajouté 2 récits, un valant 1 point : Ajouter un boutton retirer tout le solde et l'autre valant 3 points : Le déploiement de l'application.
+- **Vélocité réelle :**  39 points.
+- **Récits abandonnés :** auncuns
+- **Pourquoi :** Nous sommes juste les bosses
