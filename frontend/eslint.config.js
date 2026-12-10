@@ -5,8 +5,7 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  // Blackjack.jsx sera réécrit de zéro : ignoré par le lint en attendant
-  globalIgnores(['dist', 'src/Pages/Blackjack.jsx']),
+  globalIgnores(['dist']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [

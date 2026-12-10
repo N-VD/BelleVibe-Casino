@@ -9,7 +9,6 @@ const { appliquerActionJoueur } = require('../jeux/partieSalon');
 const { tenterReglementManche } = require('../jeux/reglementManche');
 const { annulerManche } = require('../jeux/annulerManche');
 const { annulerDebutManche } = require('../sockets/socketServer');
-//const { verifierTimeoutEtLimite } = require('./Fontion/timeOut');
 const router = express.Router();
 
 
