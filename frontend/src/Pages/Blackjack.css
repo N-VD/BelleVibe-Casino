@@ -513,8 +513,9 @@
 	flex-direction: column;
 	align-items: flex-start;
 	gap: 0.5rem;
-	width: 100%;
-	max-width: 420px;
+	/* jusqu'à 640px de large, mais au plus la moitié de la page : les cartes gardent de la place */
+	flex: 0 1 640px;
+	max-width: 50%;
 }
 
 .bj-croupier-colonne .bj-zone {
