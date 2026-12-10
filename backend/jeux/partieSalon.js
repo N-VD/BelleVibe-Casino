@@ -143,9 +143,24 @@ function mainDetecteeValide(main) {
         && main.cartes.every((rang) => RANGS.has(rang));
 }
 
-/** Vérifie qu'une détection conserve les cartes déjà confirmées avant d'en ajouter une. */
-function memePrefixe(cartes, prefixe) {
-    return prefixe.every((carte, index) => carte.rang === cartes[index]?.rang);
+/**
+ * Entrées : cartes détectées et cartes connues; sortie : les rangs détectés qui ne sont pas
+ * dans les cartes connues, ou null s'il manque une carte connue. L'ordre est ignoré : la caméra
+ * ne donne pas toujours les cartes d'une main dans le même ordre.
+ */
+function cartesEnPlus(cartesDetectees, cartesExistantes) {
+    const restantes = cartesDetectees.map((carte) => carte.rang);
+    for (const carte of cartesExistantes) {
+        const index = restantes.indexOf(carte.rang);
+        if (index === -1) return null;
+        restantes.splice(index, 1);
+    }
+    return restantes;
+}
+
+/** Vrai si les deux mains ont les mêmes cartes, peu importe l'ordre. */
+function memesCartes(cartesDetectees, cartesExistantes) {
+    return cartesEnPlus(cartesDetectees, cartesExistantes)?.length === 0;
 }
 
 /** Applique un snapshot complet et ne consomme une action qu'après détection de sa carte. */
@@ -157,8 +172,23 @@ function appliquerCartesDetectees(salon, mainsDetectees) {
 
     let modifie = false;
     if (mainDetecteeValide(mainsDetectees.croupier)) {
-        salon.dealer_hand = versCartes(mainsDetectees.croupier.cartes);
-        modifie = true;
+        const cartesCroupier = versCartes(mainsDetectees.croupier.cartes);
+        const cartesConnues = salon.dealer_hand ?? [];
+        if (salon.status === 'waiting') {
+            if (!memesCartes(cartesCroupier, cartesConnues)) {
+                salon.dealer_hand = cartesCroupier;
+                modifie = true;
+            }
+        } else {
+            // Pendant la manche, la main du croupier ne fait que grandir : une carte connue qui
+            // disparaît ou change de rang (main devant la caméra, mauvaise lecture) est ignorée,
+            // sinon une fausse lecture pourrait terminer la manche.
+            const enPlus = cartesEnPlus(cartesCroupier, cartesConnues);
+            if (enPlus?.length) {
+                salon.dealer_hand = [...cartesConnues, ...enPlus.map((rang) => ({ rang }))];
+                modifie = true;
+            }
+        }
     }
 
     const joueurs = joueursAvecMise(salon);
@@ -174,7 +204,8 @@ function appliquerCartesDetectees(salon, mainsDetectees) {
         const cartesExistantes = mainExistante?.cartes ?? [];
 
         if (salon.status === 'waiting' || player.status === 'waiting' || !mainExistante) {
-            if (cartesDetectees.length <= 2) {
+            if (cartesDetectees.length <= 2
+                && !(mainExistante && memesCartes(cartesDetectees, cartesExistantes))) {
                 player.hands = [{
                     cartes: cartesDetectees,
                     mise: Number(player.bet),
@@ -191,13 +222,13 @@ function appliquerCartesDetectees(salon, mainsDetectees) {
 
         if (player.pendingAction) {
             // Une carte en attente doit prolonger la main connue d'exactement une carte.
-            if (cartesDetectees.length !== cartesExistantes.length + 1
-                || !memePrefixe(cartesDetectees, cartesExistantes)) return;
+            const enPlus = cartesEnPlus(cartesDetectees, cartesExistantes);
+            if (enPlus?.length !== 1) return;
 
             const miseAvant = Number(mainExistante.mise);
             const partie = creerEtatJoueur(salon, player);
             jouer(partie, player.pendingAction, {
-                carte: cartesDetectees[cartesExistantes.length],
+                carte: { rang: enPlus[0] },
                 solde: player.pendingAction === 'double' ? miseAvant : 0,
             });
             synchroniserMain(player, partie);
@@ -211,7 +242,7 @@ function appliquerCartesDetectees(salon, mainsDetectees) {
         }
 
         if (player.status === 'playing' && cartesDetectees.length === cartesExistantes.length) {
-            if (memePrefixe(cartesDetectees, cartesExistantes)) return;
+            if (memesCartes(cartesDetectees, cartesExistantes)) return;
             player.hands = [{ ...mainExistante, cartes: cartesDetectees }];
             modifie = true;
         }

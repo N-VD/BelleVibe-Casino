@@ -94,6 +94,32 @@ test('tirer attend une nouvelle carte détectée et refuse une carte non demand�
     assert.equal(salon.players[0].hands[0].cartes.length, 3);
 });
 
+test('tirer accepte la nouvelle carte même si la caméra change l’ordre des cartes', () => {
+    const salon = salonAvecJoueurs();
+    appliquerCartesDetectees(salon, detection([['5', 'K']], ['10']));
+    appliquerActionJoueur(salon, 'joueur-0', 'hit', 20);
+
+    appliquerCartesDetectees(salon, detection([['K', '6', '5']], ['10']));
+    assert.equal(salon.players[0].pendingAction, null);
+    assert.deepEqual(salon.players[0].hands[0].cartes, [carte('5'), carte('K'), carte('6')]);
+
+    // Mêmes cartes dans un autre ordre : rien ne change
+    assert.equal(appliquerCartesDetectees(salon, detection([['6', 'K', '5']], ['10'])), false);
+    assert.deepEqual(salon.players[0].hands[0].cartes, [carte('5'), carte('K'), carte('6')]);
+});
+
+test('pendant la manche, la main du croupier ne perd pas de carte et ne change pas de rang', () => {
+    const salon = salonAvecJoueurs();
+    appliquerCartesDetectees(salon, detection([['10', '7']], ['Q', '3']));
+
+    assert.equal(appliquerCartesDetectees(salon, detection([['10', '7']], ['Q'])), false);
+    assert.equal(appliquerCartesDetectees(salon, detection([['10', '7']], ['Q', 'Q'])), false);
+    assert.deepEqual(salon.dealer_hand, [carte('Q'), carte('3')]);
+
+    appliquerCartesDetectees(salon, detection([['10', '7']], ['3', 'Q', '3']));
+    assert.deepEqual(salon.dealer_hand, [carte('Q'), carte('3'), carte('3')]);
+});
+
 test('rester passe au prochain joueur et refuse les actions hors tour', () => {
     const salon = salonAvecJoueurs(2);
     appliquerCartesDetectees(salon, detection([['10', '7'], ['9', '8']]));

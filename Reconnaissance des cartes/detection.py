@@ -16,7 +16,7 @@ Corrections v6 (verrou instable, doublons, recherche permanente) :
   - Les pistes jamais confirmees disparaissent vite ; les verrouillees
     tiennent FRAMES_ABSENCE_MAX frames.
 
-Reglages a ajuster selon votre table/eclairage : SAT_MAX_BLANC, VAL_MIN_BLANC
+Reglages a ajuster selon votre table/eclairage : SAT_MAX_BLANC, MARGE_VAL_BLANC
 (table creme : --table-creme, reglages MARGE_SAT_CREME, MARGE_SAT_MAX_CREME)
 (touche 'm' en detection = afficher le masque "blanc" pour verifier).
 
@@ -83,7 +83,11 @@ import numpy as np
 # ---------------------------------------------------------------------------
 # Parametres
 # ---------------------------------------------------------------------------
-RATIO_CARTE = 63 / 88          # largeur / hauteur d'une carte
+RATIOS_CARTE = (0.72, 0.76, 0.80)  # largeurs / hauteurs d'une carte VUE PAR LA CAMERA (63/88 = 0.716 en vrai).
+                               # La camera est inclinee : les cartes loin d'elle (en haut) paraissent moins
+                               # hautes (mesure : 0.79 en haut, ~0.72 en bas). Avec un mauvais ratio, une
+                               # carte seule est vue comme plusieurs cartes (ex. un 10 -> 10, 4, 4) : on
+                               # essaie chaque ratio et on garde celui qui colle le mieux.
 
 AIRE_MIN = 3000                # aire min d'une carte (px)
 AIRE_MAX_GROUPE = 800000       # aire max d'un paquet de cartes superposees
@@ -114,9 +118,16 @@ REMPLISSAGE_MIN = 0.88         # une carte hypothetique doit etre a 88% dans la 
 IOU_MIN = 0.70                 # les cartes reconstruites doivent couvrir la silhouette
 PENALITE_PAR_CARTE = 0.03      # a couverture egale, on prefere l'explication avec le moins de cartes
 
-# Validation "c'est bien une carte" : son contour doit etre blanc
-SAT_MAX_BLANC = 70             # saturation max d'un pixel "blanc carte" (0-255)
-VAL_MIN_BLANC = 120            # luminosite min d'un pixel "blanc carte" (0-255)
+# Zone de detection : bande verticale au milieu de l'image. Les cotes ont un
+# eclairage different (ombres) qui fausse le masque, surtout sur table creme.
+ZONE_LARGEUR = 0.50            # fraction de la largeur de l'image gardee, centree
+
+# Pixel "blanc carte" sur une table unie (bleue, foncee) : beaucoup plus lumineux
+# que la table. Mesures sur la table bleue : table S ~38 V ~150, cartes S ~70 V ~245.
+# Le seuil de luminosite est relatif a la TABLE (mediane de l'image) : un autre
+# eclairage decale tout, pas l'ecart.
+SAT_MAX_BLANC = 100            # saturation max d'un pixel "blanc carte" (0-255; cartes un peu chaudes ~70)
+MARGE_VAL_BLANC = 50           # luminosite >= luminosite de la table + marge
 FRACTION_BLANC_MIN = 0.60      # % du contour interieur de la carte qui doit etre blanc
 IOU_DOUBLON = 0.75             # recouvrement au-dela duquel deux detections = la meme carte (escalier ~0.5)
 
@@ -286,16 +297,18 @@ def cartes_dans_silhouette(contour, forme_image, epsilon=EPSILON_POLY):
     theta = orientation_dominante(poly)
 
     meilleur = (-1.0, [])
-    # On essaie les 2 orientations possibles (carte debout / couchee) et
-    # 2 estimations de la taille ; on garde celle dont les cartes
-    # reconstruites collent le mieux a la silhouette.
+    # On essaie les 2 orientations possibles (carte debout / couchee) et,
+    # pour chaque ratio, 2 estimations de la taille ; on garde celle dont
+    # les cartes reconstruites collent le mieux a la silhouette.
     for angle in (theta, theta + np.pi / 2):
         sil.angle = angle
         aligne = rotation(poly - sil.centre, -angle)
         max_h, max_v = longueurs_axes(aligne)
-        candidats_H = {round(x, 1) for x in (max_v, max_h / RATIO_CARTE) if x > 0}
-        for H in candidats_H:
-            W = H * RATIO_CARTE
+        tailles = {(round(W, 1), round(H, 1))
+                   for ratio in RATIOS_CARTE
+                   for W, H in ((max_v * ratio, max_v), (max_h, max_h / ratio))
+                   if H > 0}
+        for W, H in tailles:
             if W * H < AIRE_MIN:
                 continue
             cartes = hypotheses_cartes(sil, aligne, W, H)
@@ -316,10 +329,26 @@ def cartes_dans_silhouette(contour, forme_image, epsilon=EPSILON_POLY):
     return meilleur[1]
 
 
+def limites_zone(largeur_image):
+    """Entree : largeur de l'image (px); sortie : (x0, x1), colonnes de la zone de detection."""
+    marge = int(largeur_image * (1 - ZONE_LARGEUR) / 2)
+    return marge, largeur_image - marge
+
+
 def masque_blanc(frame, creme=False, suivi=None):
-    """`creme` : table creme (sinon fond fonce). `suivi` (SuiviCartes de la
+    """Masque des cartes, calcule seulement dans la zone de detection (noir
+    ailleurs). Les coordonnees restent celles de l'image complete.
+    `creme` : table creme (sinon fond fonce). `suivi` (SuiviCartes de la
     camera / du salon) garde la moyenne de la saturation dans le temps ;
     sans lui, on n'utilise que l'image actuelle."""
+    x0, x1 = limites_zone(frame.shape[1])
+    masque = np.zeros(frame.shape[:2], np.uint8)
+    masque[:, x0:x1] = _masque_blanc_zone(frame[:, x0:x1], creme, suivi)
+    return masque
+
+
+def _masque_blanc_zone(frame, creme, suivi):
+    """Masque de masque_blanc() pour une image deja coupee a la zone de detection."""
     hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
     if creme:
         sat = cv2.blur(hsv[:, :, 1], (FLOU_SAT_CREME, FLOU_SAT_CREME)).astype(np.float32)
@@ -340,7 +369,12 @@ def masque_blanc(frame, creme=False, suivi=None):
         masque = remplir(cv2.morphologyEx(masque, cv2.MORPH_CLOSE, np.ones((FERMETURE_CREME, FERMETURE_CREME), np.uint8)))
         masque = cv2.morphologyEx(masque, cv2.MORPH_OPEN, np.ones((OUVERTURE_CREME, OUVERTURE_CREME), np.uint8))
         return remplir(masque)
-    return ((hsv[:, :, 1] <= SAT_MAX_BLANC) & (hsv[:, :, 2] >= VAL_MIN_BLANC)).astype(np.uint8) * 255
+    val = hsv[:, :, 2]
+    val_table = np.median(val[::PAS_MEDIANE_CREME, ::PAS_MEDIANE_CREME])
+    masque = ((hsv[:, :, 1] <= SAT_MAX_BLANC) & (val >= val_table + MARGE_VAL_BLANC)).astype(np.uint8) * 255
+    # Bouche les trous de l'encre et de l'image des figures : sur une figure a
+    # moitie cachee, la partie visible est surtout l'image coloree.
+    return remplir(cv2.morphologyEx(masque, cv2.MORPH_CLOSE, np.ones((FERMETURE_CREME, FERMETURE_CREME), np.uint8)))
 
 
 def remplir(masque):
@@ -1177,6 +1211,8 @@ def mode_detection(url_api=None, url_serveur=None, salon_id=None):
 
         affichees = [piste for g in groupes for piste in g]
         affichage = frame.copy()
+        x0, x1 = limites_zone(frame.shape[1])
+        cv2.rectangle(affichage, (x0, 0), (x1 - 1, frame.shape[0] - 1), (255, 255, 0), 2)
         for piste in affichees:
             dessiner(affichage, piste, suivi.posees_apres(piste))
 

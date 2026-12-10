@@ -40,10 +40,14 @@ OUBLI_SALON_S = 60       # secondes sans image avant d'oublier le suivi d'un sal
 def separer_zones(groupes, hauteur):
     """Entrees : pistes de chaque main (traiter_image) et hauteur de l'image;
     sortie : {croupier, joueurs}. Toutes les cartes du haut forment une seule
-    main (le croupier peut ecarter sa carte cachee)."""
+    main (le croupier peut ecarter sa carte cachee). Une main sans aucun rang
+    reconnu est ignoree : c'est souvent une fausse detection (ombre, reflet), et
+    le backend rejetterait tout le message a cause d'une main en trop."""
     limite = ZONE_CROUPIER * hauteur
     croupier, joueurs = [], []
     for g in groupes:
+        if all(p["rang_verrouille"] is None for p in g):
+            continue
         centre_y = np.mean([p["coins"][:, 1].mean() for p in g])
         if centre_y < limite:
             croupier.extend(g)
@@ -61,9 +65,10 @@ def separer_zones(groupes, hauteur):
 def signature_cartes(mains):
     """Entree : mains {croupier, joueurs}; sortie : seulement les cartes, ex. (("J",), (("7",),)).
     On compare ceci pour savoir si la table a change : `position` (pixels) bouge
-    un peu a chaque image meme si les cartes ne bougent pas."""
-    croupier = tuple(mains["croupier"]["cartes"]) if mains["croupier"] else ()
-    joueurs = tuple(tuple(m["cartes"]) for m in mains["joueurs"])
+    un peu a chaque image meme si les cartes ne bougent pas. Les rangs sont tries :
+    l'ordre des cartes d'une main change parfois d'une image a l'autre."""
+    croupier = tuple(sorted(mains["croupier"]["cartes"])) if mains["croupier"] else ()
+    joueurs = tuple(tuple(sorted(m["cartes"])) for m in mains["joueurs"])
     return croupier, joueurs
 
 
