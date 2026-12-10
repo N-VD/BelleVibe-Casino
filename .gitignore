@@ -32,3 +32,4 @@ dist-ssr
 # Python
 __pycache__/
 *.pyc
+capture_debug.png

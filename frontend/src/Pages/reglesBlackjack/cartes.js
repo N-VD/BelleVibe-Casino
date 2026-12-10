@@ -40,29 +40,6 @@ export function totalMain(cartes) {
     return total;
 }
 
-export function mainsJoueur(joueur) {
-	return Array.isArray(joueur.hands) ? joueur.hands : [];
-}
-
-export function melangerSabot() {
-	const sabot = Array.from({ length: 6 }, () => COULEURS.flatMap((couleur) => RANGS.map((rang) => ({ rang, couleur })))).flat();
-	for (let index = sabot.length - 1; index > 0; index--) {
-		const autre = Math.floor(Math.random() * (index + 1));
-		[sabot[index], sabot[autre]] = [sabot[autre], sabot[index]];
-	}
-	return sabot;
-}
-
 export function idSalon(salon) {
 	return salon?.salonId ?? salon?._id;
-}
-
-export function normaliserSalon(salon) {
-	if (!salon) return null;
-	return {
-		...salon,
-		salonId: idSalon(salon),
-		players: [...(salon.players ?? [])].sort((a, b) => a.seat_index - b.seat_index),
-		dealer_hand: salon.dealer_hand ?? [],
-	};
 }
